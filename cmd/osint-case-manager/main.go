@@ -120,23 +120,22 @@ func run() error {
 		log.Printf("tools: no MCP servers configured, using built-in tools only")
 	}
 
-	// Secret store. Requires SECRET_MASTER_KEY; we log a warning
-	// instead of failing so local development without secrets still
-	// works. Production deployments must set the env.
-	if key, err := secrets.MasterKeyFromEnv(config.SecretMasterKeyEnv); err == nil {
-		store, err := secrets.NewSQLiteStore(db, key)
-		if err != nil {
-			return fmt.Errorf("secrets: %w", err)
-		}
-		// List the names so operators can confirm the store is live.
-		names, err := store.List(context.Background())
-		if err != nil {
-			return fmt.Errorf("secrets list: %w", err)
-		}
-		log.Printf("secrets: ready, %d entries", len(names))
-	} else {
-		log.Printf("secrets: disabled (%v); set %s to enable", err, config.SecretMasterKeyEnv)
+	// Secret store. SECRET_MASTER_KEY is required: an empty or
+	// too-short key is a fatal startup error so the v1 deployment
+	// cannot accidentally run with a disabled secret store.
+	key, err := secrets.MasterKeyFromEnv(config.SecretMasterKeyEnv)
+	if err != nil {
+		return fmt.Errorf("secrets: %w (set %s to a string of at least 32 bytes)", err, config.SecretMasterKeyEnv)
 	}
+	store, err := secrets.NewSQLiteStore(db, key)
+	if err != nil {
+		return fmt.Errorf("secrets: %w", err)
+	}
+	names, err := store.List(context.Background())
+	if err != nil {
+		return fmt.Errorf("secrets list: %w", err)
+	}
+	log.Printf("secrets: ready, %d entries", len(names))
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),

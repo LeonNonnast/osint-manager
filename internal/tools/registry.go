@@ -209,6 +209,27 @@ func (r *Registry) Execute(ctx context.Context, name string, params map[string]a
 	return tool.Execute(ctx, params)
 }
 
+// ToolExecutor is the seam the audit proxy (NON-38) will wrap.
+// A Registry satisfies this interface; a future AuditProxy will
+// also satisfy it, so callers (agent loop, REST handlers) can
+// program against the interface and remain agnostic to whether
+// the call is wrapped or not.
+//
+// The interface is deliberately narrow — just enough for the
+// audit proxy to inject signature/log/secret-injection logic
+// without becoming a back door for unrelated cross-cutting
+// concerns.
+type ToolExecutor interface {
+	// Execute dispatches a tool call. The semantics are identical
+	// to Registry.Execute: look up the tool by name, validate the
+	// caller (audit proxy will add this), call Execute, return the
+	// result. params is the decoded JSON object as a map.
+	Execute(ctx context.Context, name string, params map[string]any) (any, error)
+}
+
+// Compile-time check: Registry satisfies ToolExecutor.
+var _ ToolExecutor = (*Registry)(nil)
+
 // DecodeParams is a small helper for callers that hold raw JSON
 // bytes and want to invoke Execute without re-implementing the
 // nil-vs-empty dance. It returns an empty (non-nil) map on empty

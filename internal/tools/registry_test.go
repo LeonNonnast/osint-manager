@@ -208,6 +208,15 @@ func TestRegistryConcurrent(t *testing.T) {
 	wg.Wait()
 }
 
+// TestToolExecutorSeal is the compile-time assertion that Registry
+// satisfies the ToolExecutor interface. NON-38 will introduce an
+// AuditProxy that also satisfies the same interface; this test
+// guarantees the seam stays visible.
+func TestToolExecutorSeal(t *testing.T) {
+	t.Parallel()
+	var _ tools.ToolExecutor = tools.NewRegistry()
+}
+
 func TestDecodeParams(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
