@@ -1,0 +1,20 @@
+# Build artifacts
+/bin/
+*.exe
+
+# Testdata binaries (built on demand by tests)
+/internal/mcp/testdata/echo-server/echo-server
+
+# OS / Editor
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Data files (runtime)
+/data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
