@@ -87,3 +87,62 @@ func TestInvalidOllamaURL(t *testing.T) {
 		t.Errorf("expected error to mention ollama url, got %v", err)
 	}
 }
+
+// TestMCPConfigDefault confirms that the default MCP config path
+// is the empty string.
+func TestMCPConfigDefault(t *testing.T) {
+	t.Setenv(MCPConfigEnv, "")
+
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	cfg, err := Load(fs, []string{})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.MCPConfigPath != "" {
+		t.Errorf("MCPConfigPath = %q, want empty", cfg.MCPConfigPath)
+	}
+}
+
+// TestMCPConfigFromEnv confirms that MCP_CONFIG_PATH is honoured
+// when no flag is provided.
+func TestMCPConfigFromEnv(t *testing.T) {
+	t.Setenv(MCPConfigEnv, "/etc/mcp/servers.yaml")
+
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	cfg, err := Load(fs, []string{})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.MCPConfigPath != "/etc/mcp/servers.yaml" {
+		t.Errorf("MCPConfigPath = %q, want /etc/mcp/servers.yaml", cfg.MCPConfigPath)
+	}
+}
+
+// TestMCPConfigFlagBeatsEnv confirms that --mcp-config overrides
+// MCP_CONFIG_PATH.
+func TestMCPConfigFlagBeatsEnv(t *testing.T) {
+	t.Setenv(MCPConfigEnv, "/env/servers.yaml")
+
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	cfg, err := Load(fs, []string{"--mcp-config=/flag/servers.yaml"})
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.MCPConfigPath != "/flag/servers.yaml" {
+		t.Errorf("MCPConfigPath = %q, want /flag/servers.yaml (flag must win)", cfg.MCPConfigPath)
+	}
+}
+
+// TestMCPConfigRejectsNUL guards against path injection: a config
+// path with a NUL byte is meaningless on every supported platform
+// and almost always indicates a bug elsewhere.
+func TestMCPConfigRejectsNUL(t *testing.T) {
+	fs := flag.NewFlagSet("test", flag.ContinueOnError)
+	_, err := Load(fs, []string{"--mcp-config=" + string([]byte{0})})
+	if err == nil {
+		t.Fatalf("expected error for path with NUL byte, got nil")
+	}
+	if !strings.Contains(err.Error(), "mcp config path") {
+		t.Errorf("expected error to mention mcp config path, got %v", err)
+	}
+}

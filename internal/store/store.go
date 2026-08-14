@@ -22,6 +22,11 @@ var ErrNotFound = errors.New("store: not found")
 // rejects a write. Implementations MUST wrap this sentinel.
 var ErrConflict = errors.New("store: conflict")
 
+// ErrInvalidInput is returned when caller-supplied data fails
+// structural validation (e.g. invalid JSON in tool_scope, negative
+// cost limit). Implementations MUST wrap this sentinel.
+var ErrInvalidInput = errors.New("store: invalid input")
+
 // Lister is a small helper interface satisfied by every store that can
 // return its full collection. Methods return at most `limit` items
 // starting from `offset`; passing zero disables that bound.
@@ -50,6 +55,26 @@ type CaseStore interface {
 	// with respect to child issues is implementation-defined; SQLite
 	// cascades per the migration.
 	Archive(ctx context.Context, id string) error
+
+	// SetToolScope persists the case's tool whitelist. The slice is
+	// stored as a JSON array; passing nil or an empty slice means
+	// "any tool is allowed". An invalid JSON-marshalable value
+	// returns ErrInvalidInput.
+	SetToolScope(ctx context.Context, caseID string, names []string) error
+
+	// GetToolScope returns the case's tool whitelist. The returned
+	// slice is nil when the column is unset (NULL) or empty
+	// (SQL `''`); both representations mean "any tool is allowed".
+	GetToolScope(ctx context.Context, caseID string) ([]string, error)
+
+	// SetCostLimit stores the case's cost cap in cents. Passing nil
+	// means "no cap" and stores SQL NULL. A negative value returns
+	// ErrInvalidInput.
+	SetCostLimit(ctx context.Context, caseID string, cents *int64) error
+
+	// GetCostLimit returns the case's cost cap in cents, or nil if
+	// no cap is set.
+	GetCostLimit(ctx context.Context, caseID string) (*int64, error)
 }
 
 // IssueStore persists Issue rows. Issues are scoped to a Case and may

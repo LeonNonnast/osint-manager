@@ -1,9 +1,10 @@
 // Command osint-case-manager is the v1 single-binary entry-point of
 // the OSINT Case Manager. It loads configuration from flags and
 // environment variables, opens the SQLite database, runs the embedded
-// schema migrations, and starts an HTTP server bound to the configured
-// port. The HTTP surface is intentionally minimal in v1 — it serves a
-// health endpoint and a JSON dump of the loaded configuration so
+// schema migrations, wires the built-in tools and any configured
+// MCP servers, and starts an HTTP server bound to the configured
+// port. The HTTP surface is intentionally minimal in v1 — it serves
+// a health endpoint and a JSON dump of the loaded configuration so
 // operators can verify deployment. Subsequent issues will add the
 // real REST/GraphQL surface.
 package main
@@ -17,13 +18,19 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/leonnonnast/osint-case-manager/internal/config"
+	"github.com/leonnonnast/osint-case-manager/internal/mcp"
 	"github.com/leonnonnast/osint-case-manager/internal/migrate"
+	"github.com/leonnonnast/osint-case-manager/internal/secrets"
 	"github.com/leonnonnast/osint-case-manager/internal/store/sqlite"
+	"github.com/leonnonnast/osint-case-manager/internal/tools"
+	"github.com/leonnonnast/osint-case-manager/internal/tools/dns"
+	"github.com/leonnonnast/osint-case-manager/internal/tools/whois"
 )
 
 // version is overridden at build time via -ldflags "-X main.version=...".
@@ -48,9 +55,13 @@ func run() error {
 	log.Printf("osint-case-manager %s starting", version)
 	log.Printf("config: db=%s port=%d ollama=%s", cfg.DatabasePath, cfg.Port, cfg.OllamaURL)
 
-	// Ensure parent directory for the database exists.
-	if err := os.MkdirAll(cfg.DatabasePath, 0o755); err != nil {
-		return fmt.Errorf("create database directory: %w", err)
+	// Ensure parent directory for the database exists. The path
+	// itself may not exist; MkdirAll on the parent creates the
+	// directory tree without creating the file.
+	if dir := filepath.Dir(cfg.DatabasePath); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("create database directory: %w", err)
+		}
 	}
 
 	db, err := sqlite.Open(cfg.DatabasePath)
@@ -67,6 +78,65 @@ func run() error {
 		return fmt.Errorf("run migrations: %w", err)
 	}
 	log.Printf("migrations: ok")
+
+	// Wire the tool registry: built-in tools first, then any
+	// configured MCP servers. The registry lives for the lifetime
+	// of the process; the agent loop (NON-34) will read it.
+	registry := tools.NewRegistry()
+	if err := registry.Register(whois.New()); err != nil {
+		return fmt.Errorf("register whois: %w", err)
+	}
+	if err := registry.Register(dns.New()); err != nil {
+		return fmt.Errorf("register dns: %w", err)
+	}
+	log.Printf("tools: built-in=%v", registry.Names())
+
+	if cfg.MCPConfigPath != "" {
+		mcpCfg, err := mcp.LoadConfig(cfg.MCPConfigPath)
+		if err != nil {
+			return fmt.Errorf("load mcp config: %w", err)
+		}
+		connectCtx, cancelConn := context.WithTimeout(context.Background(), 15*time.Second)
+		mcpClient, err := mcp.Connect(connectCtx, mcpCfg)
+		cancelConn()
+		if err != nil {
+			return fmt.Errorf("mcp connect: %w", err)
+		}
+		defer func() {
+			if cerr := mcpClient.Close(); cerr != nil {
+				log.Printf("mcp close: %v", cerr)
+			}
+		}()
+		skipped, err := mcpClient.RegisterTools(registry)
+		if err != nil {
+			return fmt.Errorf("mcp register: %w", err)
+		}
+		log.Printf("tools: mcp servers=%v skipped=%d total=%d",
+			mcpClient.Servers(), len(skipped), len(registry.Names()))
+		for _, s := range skipped {
+			log.Printf("tools: skipped %s", s)
+		}
+	} else {
+		log.Printf("tools: no MCP servers configured, using built-in tools only")
+	}
+
+	// Secret store. Requires SECRET_MASTER_KEY; we log a warning
+	// instead of failing so local development without secrets still
+	// works. Production deployments must set the env.
+	if key, err := secrets.MasterKeyFromEnv(config.SecretMasterKeyEnv); err == nil {
+		store, err := secrets.NewSQLiteStore(db, key)
+		if err != nil {
+			return fmt.Errorf("secrets: %w", err)
+		}
+		// List the names so operators can confirm the store is live.
+		names, err := store.List(context.Background())
+		if err != nil {
+			return fmt.Errorf("secrets list: %w", err)
+		}
+		log.Printf("secrets: ready, %d entries", len(names))
+	} else {
+		log.Printf("secrets: disabled (%v); set %s to enable", err, config.SecretMasterKeyEnv)
+	}
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),

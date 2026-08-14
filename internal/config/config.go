@@ -5,9 +5,15 @@
 //
 // Recognised flags / environment variables:
 //
-//	--db / DATABASE_PATH      Path to the SQLite database file.
-//	--port / PORT             HTTP server port (integer, 1-65535).
-//	--ollama-url / OLLAMA_URL Base URL of the Ollama LLM service.
+//	--db / DATABASE_PATH       Path to the SQLite database file.
+//	--port / PORT              HTTP server port (integer, 1-65535).
+//	--ollama-url / OLLAMA_URL  Base URL of the Ollama LLM service.
+//	--mcp-config / MCP_CONFIG_PATH   Path to an MCP server config (YAML/JSON).
+//	                       Empty = no MCP servers, built-in tools only.
+//
+// SECRET_MASTER_KEY is read from the process environment (no flag
+// for v1: command lines are visible in process listings). It must
+// be at least 32 bytes; the secret store refuses to start without it.
 package config
 
 import (
@@ -27,7 +33,18 @@ const (
 	DefaultDatabasePath = "./data/osint.db"
 	DefaultPort         = 8080
 	DefaultOllamaURL    = "http://127.0.0.1:11434"
+	DefaultMCPConfig    = ""
 )
+
+// SecretMasterKeyEnv is the environment variable that supplies the
+// AES-256 master key for the secret store. It is exported so
+// other packages (e.g. cmd/osint-case-manager/main.go) can
+// validate the key without re-typing the literal.
+const SecretMasterKeyEnv = "SECRET_MASTER_KEY"
+
+// MCPConfigEnv is the environment variable read as a fallback for
+// the --mcp-config flag.
+const MCPConfigEnv = "MCP_CONFIG_PATH"
 
 // Config is the resolved runtime configuration for the application.
 type Config struct {
@@ -42,6 +59,11 @@ type Config struct {
 	// OllamaURL is the base URL used to reach the Ollama LLM service.
 	// It must include scheme and host; paths are appended by callers.
 	OllamaURL string
+
+	// MCPConfigPath is the location of the MCP server configuration
+	// file (YAML or JSON). An empty string means "no MCP servers,
+	// built-in tools only".
+	MCPConfigPath string
 }
 
 // Validate returns an error if any field is missing or out of range.
@@ -64,6 +86,9 @@ func (c *Config) Validate() error {
 	if u.Scheme == "" || u.Host == "" {
 		return fmt.Errorf("config: ollama url must include scheme and host, got %q", c.OllamaURL)
 	}
+	if strings.ContainsRune(c.MCPConfigPath, 0) {
+		return errors.New("config: mcp config path must not contain NUL bytes")
+	}
 	return nil
 }
 
@@ -79,20 +104,23 @@ func Load(fs *flag.FlagSet, args []string) (*Config, error) {
 		dbPath    string
 		port      int
 		ollamaURL string
+		mcpConfig string
 	)
 
 	fs.StringVar(&dbPath, "db", envOr("DATABASE_PATH", DefaultDatabasePath), "Path to the SQLite database file")
 	fs.IntVar(&port, "port", envOrInt("PORT", DefaultPort), "HTTP server port")
 	fs.StringVar(&ollamaURL, "ollama-url", envOr("OLLAMA_URL", DefaultOllamaURL), "Base URL of the Ollama LLM service")
+	fs.StringVar(&mcpConfig, "mcp-config", envOr(MCPConfigEnv, DefaultMCPConfig), "Path to the MCP server config (YAML or JSON)")
 
 	if err := fs.Parse(args); err != nil {
 		return nil, err
 	}
 
 	cfg := &Config{
-		DatabasePath: dbPath,
-		Port:         port,
-		OllamaURL:    strings.TrimRight(ollamaURL, "/"),
+		DatabasePath:  dbPath,
+		Port:          port,
+		OllamaURL:     strings.TrimRight(ollamaURL, "/"),
+		MCPConfigPath: strings.TrimSpace(mcpConfig),
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err

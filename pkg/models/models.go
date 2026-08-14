@@ -21,14 +21,22 @@ const (
 
 // Case is the top-level investigation container. A case groups issues,
 // findings, and actors that belong to the same line of inquiry.
+//
+// ToolScope and CostLimitCents are NON-37 governance fields: they
+// cap what tools the agent loop can invoke and how much can be
+// spent on paid APIs during the investigation. Both are optional;
+// ToolScope=nil means "any tool is allowed" and CostLimitCents=nil
+// means "no spending cap".
 type Case struct {
-	ID          string     `json:"id" db:"id"`
-	Title       string     `json:"title" db:"title"`
-	Description string     `json:"description" db:"description"`
-	Status      CaseStatus `json:"status" db:"status"`
-	CreatedAt   time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at" db:"updated_at"`
-	ArchivedAt  *time.Time `json:"archived_at,omitempty" db:"archived_at"`
+	ID             string     `json:"id" db:"id"`
+	Title          string     `json:"title" db:"title"`
+	Description    string     `json:"description" db:"description"`
+	Status         CaseStatus `json:"status" db:"status"`
+	ToolScope      []string   `json:"tool_scope,omitempty" db:"tool_scope"`
+	CostLimitCents *int64     `json:"cost_limit_cents,omitempty" db:"cost_limit_cents"`
+	CreatedAt      time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at"`
+	ArchivedAt     *time.Time `json:"archived_at,omitempty" db:"archived_at"`
 }
 
 // IssueStatus mirrors the workflow values used by the issue tracker.

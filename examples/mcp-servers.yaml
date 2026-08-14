@@ -1,0 +1,27 @@
+# Example MCP server configuration for the OSINT Case Manager.
+#
+# Pass the file path via --mcp-config (or the MCP_CONFIG_PATH
+# environment variable). An empty path means "no MCP servers,
+# built-in tools only", which is the default startup.
+#
+# Each entry under "servers" is one stdio MCP server. The client
+# launches the command and speaks the MCP JSON-RPC protocol over
+# stdin/stdout.
+#
+# Secrets (API keys, tokens) MUST NOT be hardcoded here. The
+# secret store is the source of truth for credentials; the audit
+# proxy (NON-38) injects them at runtime. This file only names
+# servers and their CLI arguments.
+
+servers:
+  # Example: the public fetch MCP server. Comment in / remove as
+  # needed; the example is shipped disabled so the default config
+  # parses without requiring a binary on PATH.
+  #
+  # - name: fetch
+  #   command: mcp-server-fetch
+  #   args:
+  #     - --transport
+  #     - stdio
+  #   env:
+  #     - LOG_LEVEL=info
