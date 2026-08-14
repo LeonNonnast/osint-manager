@@ -12,11 +12,17 @@ import (
 
 // FindingStore is the SQLite-backed implementation of store.FindingStore.
 type FindingStore struct {
-	db *sql.DB
+	db    *sql.DB
+	actor *ActorStore
 }
 
 // NewFindingStore returns a FindingStore that uses db for persistence.
-func NewFindingStore(db *sql.DB) *FindingStore { return &FindingStore{db: db} }
+// An ActorStore is required so confidence-gating can resolve the
+// actor kind; pass the same ActorStore the rest of the application
+// uses.
+func NewFindingStore(db *sql.DB, actor *ActorStore) *FindingStore {
+	return &FindingStore{db: db, actor: actor}
+}
 
 var _ store.FindingStore = (*FindingStore)(nil)
 
@@ -86,7 +92,33 @@ func (s *FindingStore) Update(ctx context.Context, f *models.Finding) error {
 }
 
 // UpdateConfidence sets the confidence level and records who changed it.
+// Domain rule: only human actors may move a finding to the
+// `confirmed` (100) bucket. If the caller identified by changedBy is
+// an agent, the update is rejected with store.ErrPolicyViolation.
 func (s *FindingStore) UpdateConfidence(ctx context.Context, findingID string, confidence int, changedBy string) error {
+	if confidence < 0 || confidence > 100 {
+		return fmt.Errorf("sqlite: confidence %d out of range (0-100)", confidence)
+	}
+	if confidence == 100 {
+		// s.actor is a pointer; a nil check is enough.
+		if s.actor == nil {
+			return fmt.Errorf("sqlite: actor store required for confidence-gating")
+		}
+		if changedBy == "" {
+			return fmt.Errorf("%w: confirmed requires a human actor", store.ErrPolicyViolation)
+		}
+		actor, err := s.actor.Get(ctx, changedBy)
+		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return fmt.Errorf("%w: actor %q not found", store.ErrPolicyViolation, changedBy)
+			}
+			return fmt.Errorf("sqlite: lookup actor for confidence gate: %w", err)
+		}
+		if actor.Kind != models.ActorKindHuman {
+			return fmt.Errorf("%w: only human actors may set confidence=confirmed, actor %q is %q",
+				store.ErrPolicyViolation, actor.ID, actor.Kind)
+		}
+	}
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE findings SET confidence = ?, confidence_changed_by = ?
 		WHERE id = ?
