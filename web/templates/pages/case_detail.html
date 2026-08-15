@@ -20,16 +20,17 @@
 <dl class="meta">
   <dt>ID</dt><dd class="mono">{{.Case.ID}}</dd>
   <dt>Status</dt><dd>{{.Case.Status}}</dd>
-  <dt>Created</dt><dd class="mono">{{.Case.CreatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
-  <dt>Updated</dt><dd class="mono">{{.Case.UpdatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
+  <dt>Priorität</dt><dd>{{.Case.Priority}}</dd>
+  <dt>Erstellt am</dt><dd class="mono">{{.Case.CreatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
+  <dt>Aktualisiert am</dt><dd class="mono">{{.Case.UpdatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
   {{with .Case.ArchivedAt}}
-  <dt>Archived</dt><dd class="mono">{{.Format "2006-01-02 15:04:05 UTC"}}</dd>
+  <dt>Archiviert am</dt><dd class="mono">{{.Format "2006-01-02 15:04:05 UTC"}}</dd>
   {{end}}
 </dl>
 
 {{if .Case.Description}}
 <section class="card">
-  <h3>Description</h3>
+  <h3>Kurzbeschreibung / Kontext</h3>
   <p style="white-space: pre-wrap;">{{.Case.Description}}</p>
 </section>
 {{end}}
@@ -44,7 +45,7 @@
 </section>
 
 <section>
-  <h2>Findings</h2>
+  <h2>Erkenntnisse</h2>
   {{template "finding_create_form" .}}
   {{template "finding_list" .}}
 </section>
@@ -102,8 +103,8 @@
       style="margin-top: var(--space-5);">
   {{if .Actor.ID}}<input type="hidden" name="as" value="{{.Actor.Kind}}:{{.Actor.ID}}">{{end}}
   <div class="split space-between">
-    <span class="muted">Archiving is a soft-delete: the case becomes read-only and disappears from default listings.</span>
-    <button type="submit" class="danger">Archive case</button>
+    <span class="muted">Archivieren ist ein Soft-Delete: Der Fall wird schreibgeschützt und verschwindet aus der Standard-Liste.</span>
+    <button type="submit" class="danger">Fall archivieren</button>
   </div>
 </form>
 {{end}}
@@ -118,27 +119,27 @@
   <h3>New issue</h3>
   {{if .Actor.ID}}<input type="hidden" name="as" value="{{.Actor.Kind}}:{{.Actor.ID}}">{{end}}
   <div class="field">
-    <label for="issue-title">Title</label>
+    <label for="issue-title">Titel des Issues</label>
     <input type="text" id="issue-title" name="title" required maxlength="200"
            value="{{.Form.IssueTitle}}"
            placeholder="e.g. Verify WHOIS registration date">
     {{with index .Errors "title"}}<span class="field-error">{{.}}</span>{{end}}
   </div>
   <div class="field">
-    <label for="issue-description">Description</label>
+    <label for="issue-description">Beschreibung / Arbeitsauftrag</label>
     <textarea id="issue-description" name="description" maxlength="8192">{{.Form.IssueDescription}}</textarea>
   </div>
   <div class="field">
-    <label for="issue-priority">Priority</label>
+    <label for="issue-priority">Priorität</label>
     <select id="issue-priority" name="priority">
-      <option value="low"    {{if eq .Form.IssuePriority "low"}}selected{{end}}>low</option>
-      <option value="normal" {{if eq .Form.IssuePriority "normal"}}selected{{end}}>normal</option>
-      <option value="high"   {{if eq .Form.IssuePriority "high"}}selected{{end}}>high</option>
-      <option value="urgent" {{if eq .Form.IssuePriority "urgent"}}selected{{end}}>urgent</option>
+      <option value="low"    {{if eq .Form.IssuePriority "low"}}selected{{end}}>Niedrig</option>
+      <option value="normal" {{if eq .Form.IssuePriority "normal"}}selected{{end}}>Mittel</option>
+      <option value="high"   {{if eq .Form.IssuePriority "high"}}selected{{end}}>Hoch</option>
+      <option value="urgent" {{if eq .Form.IssuePriority "urgent"}}selected{{end}}>Sehr hoch</option>
     </select>
   </div>
   <div class="actions">
-    <button type="submit" class="primary">Create issue</button>
+    <button type="submit" class="primary">Issue anlegen</button>
   </div>
 </form>
 {{end}}
@@ -163,13 +164,13 @@
       <td><a href="/cases/{{$.Case.ID}}/issues/{{.ID}}">{{.Title}}</a></td>
       <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
       <td><span class="muted mono">{{.Priority}}</span></td>
-      <td><a class="btn" href="/cases/{{$.Case.ID}}/issues/{{.ID}}">Open</a></td>
+      <td><a class="btn" href="/cases/{{$.Case.ID}}/issues/{{.ID}}">Öffnen</a></td>
     </tr>
     {{end}}
   </tbody>
 </table>
 {{else}}
-<p class="empty">No issues yet — create the first one above.</p>
+<p class="empty">Dieser Fall hat noch keine Issues. Lege ein Issue an, um einen konkreten Arbeitsschritt oder eine Erkenntnis zu dokumentieren.</p>
 {{end}}
 </section>
 {{end}}
@@ -183,7 +184,7 @@
   <h3>New finding</h3>
   {{if .Actor.ID}}<input type="hidden" name="as" value="{{.Actor.Kind}}:{{.Actor.ID}}">{{end}}
   <div class="field">
-    <label for="f-source">Source</label>
+    <label for="f-source">Quelle</label>
     <input type="text" id="f-source" name="source" required maxlength="200" value="{{.Form.FindingSource}}" placeholder="e.g. WHOIS lookup, news article">
     {{with index .Errors "source"}}<span class="field-error">{{.}}</span>{{end}}
   </div>
@@ -192,12 +193,12 @@
     <input type="url" id="f-url" name="url" maxlength="2048" value="{{.Form.FindingURL}}">
   </div>
   <div class="field">
-    <label for="f-content">Content</label>
+    <label for="f-content">Inhalt</label>
     <textarea id="f-content" name="content" required maxlength="8192" data-submit-on-ctrl-enter>{{.Form.FindingContent}}</textarea>
     {{with index .Errors "content"}}<span class="field-error">{{.}}</span>{{end}}
   </div>
   <div class="field">
-    <label for="f-confidence">Confidence</label>
+    <label for="f-confidence">Vertrauen</label>
     {{if .Actor.IsAgent}}
     <select id="f-confidence" name="confidence" disabled>
       <option value="unverified" selected>unverified — requires human approval</option>
@@ -205,14 +206,14 @@
     <span class="field-error muted">Agent sessions cannot set confidence; human approval is required.</span>
     {{else}}
     <select id="f-confidence" name="confidence">
-      <option value="unverified" {{if eq .Form.FindingConfidence "unverified"}}selected{{end}}>unverified</option>
-      <option value="probable"   {{if eq .Form.FindingConfidence "probable"}}selected{{end}}>probable</option>
-      <option value="confirmed"  {{if eq .Form.FindingConfidence "confirmed"}}selected{{end}}>confirmed</option>
+      <option value="unverified" {{if eq .Form.FindingConfidence "unverified"}}selected{{end}}>Unverifiziert</option>
+      <option value="probable"   {{if eq .Form.FindingConfidence "probable"}}selected{{end}}>Wahrscheinlich</option>
+      <option value="confirmed"  {{if eq .Form.FindingConfidence "confirmed"}}selected{{end}}>Bestätigt</option>
     </select>
     {{end}}
   </div>
   <div class="actions">
-    <button type="submit" class="primary">Add finding</button>
+    <button type="submit" class="primary">Erkenntnis hinzufügen</button>
   </div>
 </form>
 {{end}}
@@ -236,7 +237,7 @@
   {{end}}
 </ul>
 {{else}}
-<p class="empty">No findings yet — record the first one above.</p>
+<p class="empty">Noch keine Erkenntnisse — trage die erste oben ein.</p>
 {{end}}
 </section>
 {{end}}

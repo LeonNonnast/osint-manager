@@ -150,7 +150,7 @@ func TestUIRootRendersCaseList(t *testing.T) {
 	if !strings.Contains(body, "<!doctype html>") {
 		t.Errorf("body missing doctype; got: %.120s", body)
 	}
-	if !strings.Contains(body, "Investigations") {
+	if !strings.Contains(body, "Fälle") {
 		t.Errorf("body missing page heading; got: %.200s", body)
 	}
 	if !strings.Contains(body, fx.caseID) {
@@ -188,10 +188,10 @@ func TestUICaseDetailPage(t *testing.T) {
 	if !strings.Contains(body, "Issues") {
 		t.Errorf("body missing Issues section; got: %.300s", body)
 	}
-	if !strings.Contains(body, "Findings") {
+	if !strings.Contains(body, "Erkenntnisse") {
 		t.Errorf("body missing Findings section; got: %.300s", body)
 	}
-	if !strings.Contains(body, "Archive case") {
+	if !strings.Contains(body, "Fall archivieren") {
 		t.Errorf("body missing archive control; got: %.300s", body)
 	}
 }

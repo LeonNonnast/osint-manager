@@ -6,7 +6,7 @@
 {{define "title"}}Cases — OSINT Case Manager{{end}}
 {{define "body"}}
   <div class="split space-between">
-    <h1>Investigations</h1>
+    <h1>Fälle</h1>
     <span class="muted mono">{{len .Cases}} of {{.Total}} shown</span>
   </div>
 
@@ -48,7 +48,7 @@
       </tbody>
     </table>
     {{else}}
-    <p class="empty">No investigations yet — create the first one above.</p>
+    <p class="empty">Noch keine Fälle angelegt. Starte deine erste Recherche mit dem Button „Neuer Fall".</p>
     {{end}}
 
     {{template "pager" .}}
@@ -61,30 +61,30 @@
       hx-target="#case-list"
       hx-swap="outerHTML"
       hx-on::after-request="if(event.detail.successful) this.reset()">
-  <h2>New investigation</h2>
+  <h2>Neuer Fall</h2>
   {{if .Actor.ID}}<input type="hidden" name="as" value="{{.Actor.Kind}}:{{.Actor.ID}}">{{end}}
   <div class="field">
-    <label for="title">Title</label>
+    <label for="title">Titel des Falls</label>
     <input type="text" id="title" name="title" required maxlength="200"
            value="{{.Form.Title}}"
            placeholder="e.g. Lookalike domain for acme.example">
     {{with index .Errors "title"}}<span class="field-error">{{.}}</span>{{end}}
   </div>
   <div class="field">
-    <label for="description">Description</label>
+    <label for="description">Kurzbeschreibung / Kontext</label>
     <textarea id="description" name="description" maxlength="8192">{{.Form.Description}}</textarea>
     {{with index .Errors "description"}}<span class="field-error">{{.}}</span>{{end}}
   </div>
   <div class="field">
     <label for="status">Status</label>
     <select id="status" name="status">
-      <option value="open"   {{if eq .Form.Status "open"}}selected{{end}}>open</option>
-      <option value="active" {{if eq .Form.Status "active"}}selected{{end}}>active</option>
-      <option value="closed" {{if eq .Form.Status "closed"}}selected{{end}}>closed</option>
+      <option value="open"   {{if eq .Form.Status "open"}}selected{{end}}>Offen</option>
+      <option value="active" {{if eq .Form.Status "active"}}selected{{end}}>In Bearbeitung</option>
+      <option value="closed" {{if eq .Form.Status "closed"}}selected{{end}}>Erledigt</option>
     </select>
   </div>
   <div class="actions">
-    <button type="submit" class="primary">Create case</button>
+    <button type="submit" class="primary">Fall anlegen</button>
   </div>
 </form>
 {{end}}

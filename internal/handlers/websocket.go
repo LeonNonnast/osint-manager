@@ -8,6 +8,7 @@ package handlers
 import (
 	"log"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -34,15 +35,12 @@ func checkSameOrigin(r *http.Request) bool {
 }
 
 // hub manages a set of WebSocket clients scoped by case ID.
+// The mutex protects all map mutations so broadcast and
+// unregister never race.
 type hub struct {
-	// clients maps a case ID to the set of connected clients.
-	clients map[string]map[*client]bool
-	// register receives a newly connected client.
+	mu       sync.RWMutex
+	clients  map[string]map[*client]bool
 	register chan *client
-	// unregister receives a disconnected client.
-	unregister chan *client
-	// broadcast sends a message to all clients for a case.
-	broadcast chan caseMessage
 }
 
 // caseMessage carries text and the target case ID.
@@ -65,10 +63,8 @@ type client struct {
 // connections flow in.
 func newHub() *hub {
 	h := &hub{
-		clients:    make(map[string]map[*client]bool),
-		register:   make(chan *client),
-		unregister: make(chan *client),
-		broadcast:  make(chan caseMessage),
+		clients:  make(map[string]map[*client]bool),
+		register: make(chan *client),
 	}
 	go h.run()
 	return h
@@ -81,43 +77,74 @@ func (h *hub) run() {
 	for {
 		select {
 		case c := <-h.register:
+			h.mu.Lock()
 			if h.clients[c.caseID] == nil {
 				h.clients[c.caseID] = make(map[*client]bool)
 			}
 			h.clients[c.caseID][c] = true
-		case c := <-h.unregister:
-			if clients, ok := h.clients[c.caseID]; ok {
-				if _, ok2 := clients[c]; ok2 {
-					delete(clients, c)
-					close(c.send)
-					if len(clients) == 0 {
-						delete(h.clients, c.caseID)
-					}
-				}
-			}
-		case m := <-h.broadcast:
-			for c := range h.clients[m.caseID] {
-				select {
-				case c.send <- []byte(m.text):
-				default:
-					// Client send buffer full; drop and disconnect.
-					close(c.send)
-					delete(h.clients[m.caseID], c)
-					c.conn.Close()
-				}
-			}
+			h.mu.Unlock()
+
 		case <-ticker.C:
+			h.mu.RLock()
+			cases := make([]string, 0, len(h.clients))
+			for cid := range h.clients {
+				cases = append(cases, cid)
+			}
+			h.mu.RUnlock()
+
 			// Ping every client to reap dead connections.
-			for _, clients := range h.clients {
-				for c := range clients {
+			for _, cid := range cases {
+				h.mu.RLock()
+				clients := make([]*client, 0, len(h.clients[cid]))
+				for c := range h.clients[cid] {
+					clients = append(clients, c)
+				}
+				h.mu.RUnlock()
+
+				for _, c := range clients {
 					c.conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 					if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
-						delete(clients, c)
-						close(c.send)
+						h.remove(c)
 						c.conn.Close()
 					}
 				}
 			}
+		}
+	}
+}
+
+// remove deletes a client from the hub and closes its send
+// channel. Safe for concurrent use.
+func (h *hub) remove(c *client) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if clients, ok := h.clients[c.caseID]; ok {
+		if _, ok2 := clients[c]; ok2 {
+			delete(clients, c)
+			close(c.send)
+			if len(clients) == 0 {
+				delete(h.clients, c.caseID)
+			}
+		}
+	}
+}
+
+// broadcast sends a message to all clients for the given case.
+func (h *hub) broadcast(m caseMessage) {
+	h.mu.RLock()
+	clients := make([]*client, 0, len(h.clients[m.caseID]))
+	for c := range h.clients[m.caseID] {
+		clients = append(clients, c)
+	}
+	h.mu.RUnlock()
+
+	for _, c := range clients {
+		select {
+		case c.send <- []byte(m.text):
+		default:
+			// Client send buffer full; drop and disconnect.
+			h.remove(c)
+			c.conn.Close()
 		}
 	}
 }
@@ -152,7 +179,7 @@ func (c *client) writePump() {
 // In v1 the chat is read-only; client messages are ignored.
 func (c *client) readPump() {
 	defer func() {
-		c.hub.unregister <- c
+		c.hub.remove(c)
 		c.conn.Close()
 	}()
 	c.conn.SetReadDeadline(time.Now().Add(60 * time.Second))
@@ -206,7 +233,7 @@ func (s *Server) wsChat(w http.ResponseWriter, r *http.Request) {
 	client.hub.register <- client
 
 	// Send greeting immediately.
-	greeting := "Connected to chat for case: " + c.Title + " (" + caseID + ")"
+	greeting := "Verbunden mit Chat für Fall: " + c.Title + " (" + caseID + ")"
 	client.send <- []byte(greeting)
 
 	go client.writePump()
