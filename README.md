@@ -47,17 +47,56 @@ precedence over the built-in defaults.
 
 The full REST/GraphQL surface is added by subsequent issues.
 
+### Browser UI (v1)
+
+A htmx-driven UI ships in the same binary. Templates and
+static assets are embedded via `embed.FS`, so the server is
+fully self-contained and needs no host-side static directory.
+
+- `GET /` — paginated case list with new-case form.
+- `GET /cases/{id}` — case detail: description, issues,
+  findings, archive action.
+- `GET /cases/{cid}/issues/{iid}` — issue detail: status
+  update, comment timeline, assignment approval, archive.
+- `POST` to the same paths — form-encoded create / update
+  handlers. 422 on validation failure re-renders the source
+  page with inline field errors and the user's input
+  preserved. 303 on success, with a `?flash=...` query
+  parameter the page renders as a one-shot notice. htmx
+  requests get an `HX-Redirect` header instead of a 303.
+- `GET /partials/...` — htmx partials that re-render a
+  single fragment without the layout shell.
+- `GET /static/...` — CSS, JS, and any future assets.
+
+The UI uses Go's standard `html/template` package, so every
+text field is HTML-escaped automatically; XSS in titles,
+descriptions, and comment bodies is impossible by construction.
+
+Session simulation (no auth in v1): the UI picks the calling
+actor from the `X-Actor` header or the `?as=<kind>:<id>` query
+parameter on GET, and from the `as` form field on POST. The
+topbar renders the current session as a coloured badge and
+links to a session-switcher URL so the operator can flip
+between human and agent perspectives.
+
 ## Project layout
 
 ```
 cmd/osint-case-manager/   binary entry-point (HTTP server bootstrap)
 internal/config/          flag + env config loading and validation
+internal/handlers/        chi routes, JSON API, UI surface,
+                          template-aware 404 handler
 internal/migrate/         golang-migrate wrapper over embedded SQL files
 internal/store/           persistence interfaces (Case, Issue, Comment,
                           Finding, AssignmentRequest, Actor,
                           AgentDefinition)
 internal/store/sqlite/    SQLite implementation backed by modernc.org/sqlite
 pkg/models/               domain types shared by every layer
+web/                      Go-templates and static assets
+  templates/              layout, pages, and partials (all parsed at
+                          startup; bad templates fail the binary)
+  static/                 CSS, JS, and any future assets (served
+                          straight out of the embed.FS)
 ```
 
 The `internal/store` interfaces are the contract between the

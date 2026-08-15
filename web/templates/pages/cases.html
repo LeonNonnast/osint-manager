@@ -1,0 +1,104 @@
+{{/*
+  Case list page (GET /). Renders the v1 cases table with a
+  paginated tail, a "new case" form, and inline error rendering
+  when the create call returns 422.
+*/}}
+{{define "title"}}Cases — OSINT Case Manager{{end}}
+{{define "body"}}
+  <div class="split space-between">
+    <h1>Investigations</h1>
+    <span class="muted mono">{{len .Cases}} of {{.Total}} shown</span>
+  </div>
+
+  {{template "case_create_form" .}}
+
+  {{template "case_list" .}}
+{{end}}
+{{define "case_list"}}
+  <section id="case-list"
+           hx-get="/partials/cases?limit={{.Limit}}&offset={{.Offset}}"
+           hx-trigger="refresh from:body"
+           hx-swap="outerHTML">
+    {{if .Cases}}
+    <table class="list">
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Status</th>
+          <th>Owner</th>
+          <th>Updated</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Cases}}
+        <tr>
+          <td>
+            <a href="/cases/{{.ID}}">{{.Title}}</a>
+            <div class="muted mono">{{.ID}}</div>
+          </td>
+          <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
+          <td class="muted">—</td>
+          <td class="muted mono">{{.UpdatedAt.Format "2006-01-02 15:04"}}</td>
+          <td>
+            <a class="btn" href="/cases/{{.ID}}">Open</a>
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+    {{else}}
+    <p class="empty">No investigations yet — create the first one above.</p>
+    {{end}}
+
+    {{template "pager" .}}
+  </section>
+{{end}}
+
+{{define "case_create_form"}}
+<form method="post" action="/cases"
+      hx-post="/partials/cases"
+      hx-target="#case-list"
+      hx-swap="outerHTML"
+      hx-on::after-request="if(event.detail.successful) this.reset()">
+  <h2>New investigation</h2>
+  {{if .Actor.ID}}<input type="hidden" name="as" value="{{.Actor.Kind}}:{{.Actor.ID}}">{{end}}
+  <div class="field">
+    <label for="title">Title</label>
+    <input type="text" id="title" name="title" required maxlength="200"
+           value="{{.Form.Title}}"
+           placeholder="e.g. Lookalike domain for acme.example">
+    {{with index .Errors "title"}}<span class="field-error">{{.}}</span>{{end}}
+  </div>
+  <div class="field">
+    <label for="description">Description</label>
+    <textarea id="description" name="description" maxlength="8192">{{.Form.Description}}</textarea>
+    {{with index .Errors "description"}}<span class="field-error">{{.}}</span>{{end}}
+  </div>
+  <div class="field">
+    <label for="status">Status</label>
+    <select id="status" name="status">
+      <option value="open"   {{if eq .Form.Status "open"}}selected{{end}}>open</option>
+      <option value="active" {{if eq .Form.Status "active"}}selected{{end}}>active</option>
+      <option value="closed" {{if eq .Form.Status "closed"}}selected{{end}}>closed</option>
+    </select>
+  </div>
+  <div class="actions">
+    <button type="submit" class="primary">Create case</button>
+  </div>
+</form>
+{{end}}
+
+{{define "pager"}}
+{{if or (gt .Offset 0) (lt (add .Offset (len .Cases)) .Total)}}
+<nav class="split" style="margin-top: var(--space-3);">
+  {{if gt .Offset 0}}
+  <a class="btn" href="?limit={{.Limit}}&offset={{if gt .Offset .Limit}}{{sub .Offset .Limit}}{{else}}0{{end}}">‹ Newer</a>
+  {{else}}<span></span>{{end}}
+  <span class="muted mono">offset {{.Offset}}</span>
+  {{if lt (add .Offset (len .Cases)) .Total}}
+  <a class="btn" href="?limit={{.Limit}}&offset={{add .Offset .Limit}}">Older ›</a>
+  {{else}}<span></span>{{end}}
+</nav>
+{{end}}
+{{end}}

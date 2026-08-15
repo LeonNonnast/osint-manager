@@ -1,0 +1,245 @@
+{{/*
+  Issue detail page (GET /cases/{cid}/issues/{iid}). Shows the
+  issue header, the full chat timeline (comments with author +
+  kind + timestamp), the issue-scoped findings, and the
+  assignment-approval UI. The assignment UI is conditionally
+  rendered: humans see Approve / Deny buttons on pending
+  requests; agents see the request list but no approval controls.
+*/}}
+{{define "title"}}#{{.Issue.Number}} {{.Issue.Title}} — OSINT Case Manager{{end}}
+{{define "body"}}
+<nav class="crumbs">
+  <a href="/">Cases</a>
+  <span class="sep">›</span>
+  <a href="/cases/{{.Case.ID}}">{{.Case.Title}}</a>
+  <span class="sep">›</span>
+  <span>#{{.Issue.Number}} {{.Issue.Title}}</span>
+</nav>
+
+<div class="split space-between">
+  <h1>#{{.Issue.Number}} {{.Issue.Title}}</h1>
+  <span class="status status-{{.Issue.Status}}">{{.Issue.Status}}</span>
+</div>
+
+<dl class="meta">
+  <dt>ID</dt><dd class="mono">{{.Issue.ID}}</dd>
+  <dt>Case</dt><dd><a href="/cases/{{.Case.ID}}">{{.Case.Title}}</a></dd>
+  <dt>Status</dt><dd>{{.Issue.Status}}</dd>
+  <dt>Priority</dt><dd>{{.Issue.Priority}}</dd>
+  <dt>Created</dt><dd class="mono">{{.Issue.CreatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
+  <dt>Updated</dt><dd class="mono">{{.Issue.UpdatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
+</dl>
+
+{{if .Issue.Description}}
+<section class="card">
+  <h3>Description</h3>
+  <p style="white-space: pre-wrap;">{{.Issue.Description}}</p>
+</section>
+{{end}}
+
+<section>
+  <div class="split space-between">
+    <h2>Status</h2>
+  </div>
+  <form method="post" action="/cases/{{.Case.ID}}/issues/{{.Issue.ID}}"
+        hx-post="/partials/cases/{{.Case.ID}}/issues/{{.Issue.ID}}"
+        hx-target="body"
+        hx-swap="outerHTML">
+    {{if .Actor.ID}}<input type="hidden" name="as" value="{{.Actor.Kind}}:{{.Actor.ID}}">{{end}}
+    <div class="field">
+      <label for="issue-status">Status</label>
+      <select id="issue-status" name="status">
+        <option value="backlog"     {{if eq .Issue.Status "backlog"}}selected{{end}}>backlog</option>
+        <option value="todo"        {{if eq .Issue.Status "todo"}}selected{{end}}>todo</option>
+        <option value="in_progress" {{if eq .Issue.Status "in_progress"}}selected{{end}}>in progress</option>
+        <option value="in_review"   {{if eq .Issue.Status "in_review"}}selected{{end}}>in review</option>
+        <option value="done"        {{if eq .Issue.Status "done"}}selected{{end}}>done</option>
+        <option value="blocked"     {{if eq .Issue.Status "blocked"}}selected{{end}}>blocked</option>
+        <option value="cancelled"   {{if eq .Issue.Status "cancelled"}}selected{{end}}>cancelled</option>
+      </select>
+    </div>
+    <div class="actions">
+      <button type="submit">Update status</button>
+    </div>
+  </form>
+</section>
+
+<section>
+  <h2>Chat timeline</h2>
+  {{template "comment_form" .}}
+  {{template "comment_list" .}}
+</section>
+
+<section>
+  <h2>Assignment requests</h2>
+  {{template "assignment_form" .}}
+  {{template "assignment_list" .}}
+</section>
+
+{{if ne .Issue.Status "cancelled"}}
+<form method="post" action="/cases/{{.Case.ID}}/issues/{{.Issue.ID}}/archive"
+      hx-post="/partials/cases/{{.Case.ID}}/issues/{{.Issue.ID}}"
+      hx-target="body"
+      hx-swap="outerHTML"
+      data-confirm="Archive this issue? Comments and assignment requests will be archived too."
+      style="margin-top: var(--space-5);">
+  {{if .Actor.ID}}<input type="hidden" name="as" value="{{.Actor.Kind}}:{{.Actor.ID}}">{{end}}
+  <div class="split space-between">
+    <span class="muted">Archiving is a soft-delete: the issue becomes read-only and disappears from default listings.</span>
+    <button type="submit" class="danger">Archive issue</button>
+  </div>
+</form>
+{{end}}
+{{end}}
+
+{{define "comment_form"}}
+<form method="post" action="/cases/{{.Case.ID}}/issues/{{.Issue.ID}}/comments"
+      hx-post="/partials/cases/{{.Case.ID}}/issues/{{.Issue.ID}}/comments"
+      hx-target="#comment-list"
+      hx-swap="outerHTML"
+      hx-on::after-request="if(event.detail.successful) this.reset()">
+  <h3>New comment</h3>
+  {{if .Actor.ID}}<input type="hidden" name="as" value="{{.Actor.Kind}}:{{.Actor.ID}}">{{end}}
+  <div class="field">
+    <label for="c-kind">Kind</label>
+    {{if .Actor.IsHuman}}
+    <select id="c-kind" name="kind">
+      <option value="human" selected>human</option>
+    </select>
+    <span class="muted mono" style="display:block; margin-top:4px;">Human sessions author human-kind comments.</span>
+    {{else}}
+    <select id="c-kind" name="kind">
+      <option value="agent"     {{if eq .Form.CommentKind "agent"}}selected{{end}}>agent</option>
+      <option value="tool_call" {{if eq .Form.CommentKind "tool_call"}}selected{{end}}>tool_call</option>
+    </select>
+    <span class="muted mono" style="display:block; margin-top:4px;">Agent sessions can author agent or tool_call comments. human comments require a human actor.</span>
+    {{end}}
+    {{with index .Errors "kind"}}<span class="field-error">{{.}}</span>{{end}}
+  </div>
+  <div class="field">
+    <label for="c-body">Body</label>
+    <textarea id="c-body" name="body" required maxlength="16384" data-submit-on-ctrl-enter>{{.Form.CommentBody}}</textarea>
+    {{with index .Errors "body"}}<span class="field-error">{{.}}</span>{{end}}
+  </div>
+  <div class="actions">
+    <button type="submit" class="primary">Post comment</button>
+  </div>
+</form>
+{{end}}
+
+{{define "comment_list"}}
+<section id="comment-list">
+{{if .Comments}}
+<ol class="timeline">
+  {{range .Comments}}
+  <li>
+    <div class="meta">
+      <span class="actor-badge {{.Kind}}">{{.AuthorID}}</span>
+      <span class="kind kind-{{.Kind}}">{{.Kind}}</span>
+      <span class="muted mono">{{.CreatedAt.Format "2006-01-02 15:04:05 UTC"}}</span>
+    </div>
+    <div class="body">{{.Body}}</div>
+  </li>
+  {{end}}
+</ol>
+{{else}}
+<p class="empty">No comments yet — the timeline is empty.</p>
+{{end}}
+</section>
+{{end}}
+
+{{define "assignment_form"}}
+<form method="post" action="/cases/{{.Case.ID}}/issues/{{.Issue.ID}}/assignments"
+      hx-post="/partials/cases/{{.Case.ID}}/issues/{{.Issue.ID}}/assignments"
+      hx-target="#assignment-list"
+      hx-swap="outerHTML"
+      hx-on::after-request="if(event.detail.successful) this.reset()">
+  <h3>Request assignment</h3>
+  {{if .Actor.ID}}<input type="hidden" name="as" value="{{.Actor.Kind}}:{{.Actor.ID}}">{{end}}
+  {{if .Actor.IsAgent}}
+  <p class="muted">An agent session is requesting self-assignment; a human operator must approve before work begins.</p>
+  {{else}}
+  <p class="muted">A human operator may file a self-assignment as informational only — typically an agent session would request assignment, not a human.</p>
+  {{end}}
+  <div class="field">
+    <label for="a-reason">Reason</label>
+    <textarea id="a-reason" name="reason" maxlength="4096" placeholder="Why are you asking for this work?" data-submit-on-ctrl-enter>{{.Form.AssignmentReason}}</textarea>
+  </div>
+  <div class="actions">
+    <button type="submit" class="primary">File assignment request</button>
+  </div>
+</form>
+{{end}}
+
+{{define "assignment_list"}}
+<section id="assignment-list">
+{{if .Assignments}}
+<table class="list">
+  <thead>
+    <tr>
+      <th>Actor</th>
+      <th>Status</th>
+      <th>Reason</th>
+      <th>Created</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Assignments}}
+    <tr>
+      <td><span class="actor-badge">{{.ActorID}}</span></td>
+      <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
+      <td>{{.Reason}}</td>
+      <td class="muted mono">{{.CreatedAt.Format "2006-01-02 15:04 UTC"}}</td>
+      <td>
+        {{if and (eq .Status "pending") $.Actor.IsHuman}}
+        <form method="post"
+              action="/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-post="/partials/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-target="#assignment-list"
+              hx-swap="outerHTML"
+              style="display:inline-block; margin:0; padding:0; border:0; background:none; box-shadow:none;">
+          <input type="hidden" name="status" value="accepted">
+          {{if $.Actor.ID}}<input type="hidden" name="as" value="{{$.Actor.Kind}}:{{$.Actor.ID}}">{{end}}
+          <button type="submit" class="primary" style="padding:3px 8px; font-size:12px;">Approve</button>
+        </form>
+        <form method="post"
+              action="/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-post="/partials/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-target="#assignment-list"
+              hx-swap="outerHTML"
+              data-confirm="Deny this assignment request?"
+              style="display:inline-block; margin:0; padding:0; border:0; background:none; box-shadow:none;">
+          <input type="hidden" name="status" value="rejected">
+          {{if $.Actor.ID}}<input type="hidden" name="as" value="{{$.Actor.Kind}}:{{$.Actor.ID}}">{{end}}
+          <button type="submit" class="danger" style="padding:3px 8px; font-size:12px;">Deny</button>
+        </form>
+        {{else if and (eq .Status "pending") $.Actor.IsAgent}}
+        {{if eq .ActorID $.Actor.ID}}
+        <form method="post"
+              action="/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-post="/partials/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-target="#assignment-list"
+              hx-swap="outerHTML"
+              data-confirm="Revoke your assignment request?"
+              style="display:inline-block; margin:0; padding:0; border:0; background:none; box-shadow:none;">
+          <input type="hidden" name="status" value="revoked">
+          {{if $.Actor.ID}}<input type="hidden" name="as" value="{{$.Actor.Kind}}:{{$.Actor.ID}}">{{end}}
+          <button type="submit" style="padding:3px 8px; font-size:12px;">Revoke</button>
+        </form>
+        {{else}}
+        <span class="muted mono">awaits approval</span>
+        {{end}}
+        {{else}}
+        <span class="muted mono">{{.Status}}</span>
+        {{end}}
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">No assignment requests yet.</p>
+{{end}}
+</section>
+{{end}}

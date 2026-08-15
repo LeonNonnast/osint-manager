@@ -1,0 +1,44 @@
+{{/*
+  Base layout used by every page render. The named blocks are
+  filled by the calling page:
+
+    title   — page title (used in <title> and as the visible h1)
+    body    — the main page content
+    scripts — optional page-specific JavaScript
+
+  The actor is rendered in the topbar as a small badge so the
+  operator always knows which session they are driving.
+*/}}
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{block "title" .}}OSINT Case Manager{{end}}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/htmx.min.js" defer></script>
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">OSINT Case Manager</span>
+    <nav>
+      <a href="/" class="{{if eq .ActiveNav "cases"}}active{{end}}">Cases</a>
+    </nav>
+    <span class="actor">
+      Session:
+      {{if .Actor.ID}}<span class="badge actor-badge {{.Actor.Kind}}">{{.Actor.Kind}}:{{.Actor.ID}}</span>{{else}}<span class="badge">unauthenticated</span>{{end}}
+      &nbsp;|&nbsp;
+      <a href="{{.SwitchHref}}">switch</a>
+    </span>
+  </header>
+
+  <main>
+    {{if .Flash}}<div class="alert {{.Flash.Kind}}">{{.Flash.Message}}</div>{{end}}
+    {{block "body" .}}{{end}}
+  </main>
+
+  <footer class="foot">OSINT Case Manager — local-first, single-binary, auditable.</footer>
+</body>
+</html>
+{{end}}

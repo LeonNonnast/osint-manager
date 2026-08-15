@@ -1,0 +1,234 @@
+{{/*
+  htmx fragment bundle.
+
+  Each fragment is a small, self-contained chunk of HTML that
+  htmx swaps into the page. They reuse the same named-block
+  templates defined in the page templates (`comment_list`,
+  `issue_list`, `assignment_list`, `finding_list`).
+
+  Partial endpoints mount the right fragment by name; the
+  caller decides which one to swap in.
+*/}}
+
+{{/* fragment: comment_list — re-rendered after a comment POST */}}
+{{define "fragment_comment_list"}}
+<section id="comment-list">
+{{if .Comments}}
+<ol class="timeline">
+  {{range .Comments}}
+  <li>
+    <div class="meta">
+      <span class="actor-badge {{.Kind}}">{{.AuthorID}}</span>
+      <span class="kind kind-{{.Kind}}">{{.Kind}}</span>
+      <span class="muted mono">{{.CreatedAt.Format "2006-01-02 15:04:05 UTC"}}</span>
+    </div>
+    <div class="body">{{.Body}}</div>
+  </li>
+  {{end}}
+</ol>
+{{else}}
+<p class="empty">No comments yet — the timeline is empty.</p>
+{{end}}
+</section>
+{{end}}
+
+{{/* fragment: issue_list — re-rendered after an issue POST */}}
+{{define "fragment_issue_list"}}
+<section id="issue-list">
+{{if .Issues}}
+<table class="list">
+  <thead>
+    <tr>
+      <th>#</th>
+      <th>Title</th>
+      <th>Status</th>
+      <th>Priority</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Issues}}
+    <tr>
+      <td class="mono">#{{.Number}}</td>
+      <td><a href="/cases/{{$.Case.ID}}/issues/{{.ID}}">{{.Title}}</a></td>
+      <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
+      <td><span class="muted mono">{{.Priority}}</span></td>
+      <td><a class="btn" href="/cases/{{$.Case.ID}}/issues/{{.ID}}">Open</a></td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">No issues yet.</p>
+{{end}}
+</section>
+{{end}}
+
+{{/* fragment: assignment_list — re-rendered after an assignment POST */}}
+{{define "fragment_assignment_list"}}
+<section id="assignment-list">
+{{if .Assignments}}
+<table class="list">
+  <thead>
+    <tr>
+      <th>Actor</th>
+      <th>Status</th>
+      <th>Reason</th>
+      <th>Created</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Assignments}}
+    <tr>
+      <td><span class="actor-badge">{{.ActorID}}</span></td>
+      <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
+      <td>{{.Reason}}</td>
+      <td class="muted mono">{{.CreatedAt.Format "2006-01-02 15:04 UTC"}}</td>
+      <td>
+        {{if and (eq .Status "pending") $.Actor.IsHuman}}
+        <form method="post"
+              action="/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-post="/partials/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-target="#assignment-list"
+              hx-swap="outerHTML"
+              style="display:inline-block; margin:0; padding:0; border:0; background:none; box-shadow:none;">
+          <input type="hidden" name="status" value="accepted">
+          <button type="submit" class="primary" style="padding:3px 8px; font-size:12px;">Approve</button>
+        </form>
+        <form method="post"
+              action="/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-post="/partials/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-target="#assignment-list"
+              hx-swap="outerHTML"
+              data-confirm="Deny this assignment request?"
+              style="display:inline-block; margin:0; padding:0; border:0; background:none; box-shadow:none;">
+          <input type="hidden" name="status" value="rejected">
+          <button type="submit" class="danger" style="padding:3px 8px; font-size:12px;">Deny</button>
+        </form>
+        {{else if and (eq .Status "pending") $.Actor.IsAgent}}
+        {{if eq .ActorID $.Actor.ID}}
+        <form method="post"
+              action="/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-post="/partials/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
+              hx-target="#assignment-list"
+              hx-swap="outerHTML"
+              data-confirm="Revoke your assignment request?"
+              style="display:inline-block; margin:0; padding:0; border:0; background:none; box-shadow:none;">
+          <input type="hidden" name="status" value="revoked">
+          <button type="submit" style="padding:3px 8px; font-size:12px;">Revoke</button>
+        </form>
+        {{else}}
+        <span class="muted mono">awaits approval</span>
+        {{end}}
+        {{else}}
+        <span class="muted mono">{{.Status}}</span>
+        {{end}}
+      </td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">No assignment requests yet.</p>
+{{end}}
+</section>
+{{end}}
+
+{{/* fragment: finding_list — re-rendered after a finding POST */}}
+{{define "fragment_finding_list"}}
+<section id="finding-list">
+{{if .Findings}}
+<ul class="timeline">
+  {{range .Findings}}
+  <li>
+    <div class="meta">
+      <span class="actor-badge">{{.Source}}</span>
+      <span class="confidence confidence-{{confidenceLabel .Confidence}}">{{confidenceLabel .Confidence}}</span>
+      <span class="muted mono">{{.CreatedAt.Format "2006-01-02 15:04 UTC"}}</span>
+    </div>
+    <div class="body">
+      {{if .URL}}<div class="muted mono" style="margin-bottom: 4px;"><a href="{{.URL}}" rel="noopener">{{.URL}}</a></div>{{end}}
+      {{.Content}}
+    </div>
+  </li>
+  {{end}}
+</ul>
+{{else}}
+<p class="empty">No findings yet.</p>
+{{end}}
+</section>
+{{end}}
+
+{{/* fragment: case_list — re-rendered after a case POST */}}
+{{define "fragment_case_list"}}
+<section id="case-list">
+{{if .Cases}}
+<table class="list">
+  <thead>
+    <tr>
+      <th>Title</th>
+      <th>Status</th>
+      <th>Updated</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {{range .Cases}}
+    <tr>
+      <td>
+        <a href="/cases/{{.ID}}">{{.Title}}</a>
+        <div class="muted mono">{{.ID}}</div>
+      </td>
+      <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
+      <td class="muted mono">{{.UpdatedAt.Format "2006-01-02 15:04"}}</td>
+      <td><a class="btn" href="/cases/{{.ID}}">Open</a></td>
+    </tr>
+    {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="empty">No investigations yet.</p>
+{{end}}
+</section>
+{{end}}
+
+{{/* fragment: case_detail — re-rendered after a case archive POST */}}
+{{define "fragment_case_detail"}}
+<article class="card" id="case-{{.Case.ID}}">
+  <div class="split space-between">
+    <h1>{{.Case.Title}}</h1>
+    <span class="status status-{{.Case.Status}}">{{.Case.Status}}</span>
+  </div>
+  <dl class="meta">
+    <dt>ID</dt><dd class="mono">{{.Case.ID}}</dd>
+    <dt>Updated</dt><dd class="mono">{{.Case.UpdatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
+  </dl>
+  {{if .Case.Description}}<p style="white-space: pre-wrap;">{{.Case.Description}}</p>{{end}}
+</article>
+{{end}}
+
+{{/* fragment: issue_detail — re-rendered after a status update or archive */}}
+{{define "fragment_issue_detail"}}
+<article class="card" id="issue-{{.Issue.ID}}">
+  <div class="split space-between">
+    <h1>#{{.Issue.Number}} {{.Issue.Title}}</h1>
+    <span class="status status-{{.Issue.Status}}">{{.Issue.Status}}</span>
+  </div>
+  <dl class="meta">
+    <dt>ID</dt><dd class="mono">{{.Issue.ID}}</dd>
+    <dt>Priority</dt><dd>{{.Issue.Priority}}</dd>
+    <dt>Updated</dt><dd class="mono">{{.Issue.UpdatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
+  </dl>
+</article>
+{{end}}
+
+{{/* fragment: error — replaces the form section on a 422 re-render */}}
+{{define "fragment_error"}}
+<div class="alert error" id="form-error">
+  <strong>Validation failed</strong>
+  <ul style="margin: 4px 0 0 18px; padding: 0;">
+    {{range $k, $v := .Errors}}<li><span class="mono">{{$k}}</span>: {{$v}}</li>{{else}}<li>Please correct the highlighted fields and try again.</li>{{end}}
+  </ul>
+</div>
+{{end}}

@@ -1,15 +1,16 @@
-// Command osint-case-manager is the v1 single-binary entry-point of
-// the OSINT Case Manager. It loads configuration from flags and
-// environment variables, opens the SQLite database, runs the embedded
-// schema migrations, and starts an HTTP server bound to the configured
-// port. The HTTP surface is intentionally minimal in v1 — it serves a
-// health endpoint and a JSON dump of the loaded configuration so
-// operators can verify deployment. Subsequent issues will add the
-// real REST/GraphQL surface.
+// Command osint-case-manager is the v1 single-binary entry-point
+// of the OSINT Case Manager. It loads configuration from flags
+// and environment variables, opens the SQLite database, runs the
+// embedded schema migrations, and starts an HTTP server bound to
+// the configured port. The HTTP surface exposes the CRUD and
+// assignment-request handlers from internal/handlers, plus a
+// health endpoint and a JSON dump of the loaded configuration
+// for deployment verification.
 package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
@@ -17,13 +18,17 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strconv"
+	"path/filepath"
 	"syscall"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+
 	"github.com/leonnonnast/osint-case-manager/internal/config"
+	"github.com/leonnonnast/osint-case-manager/internal/handlers"
 	"github.com/leonnonnast/osint-case-manager/internal/migrate"
 	"github.com/leonnonnast/osint-case-manager/internal/store/sqlite"
+	"github.com/leonnonnast/osint-case-manager/web"
 )
 
 // version is overridden at build time via -ldflags "-X main.version=...".
@@ -48,9 +53,14 @@ func run() error {
 	log.Printf("osint-case-manager %s starting", version)
 	log.Printf("config: db=%s port=%d ollama=%s", cfg.DatabasePath, cfg.Port, cfg.OllamaURL)
 
-	// Ensure parent directory for the database exists.
-	if err := os.MkdirAll(cfg.DatabasePath, 0o755); err != nil {
-		return fmt.Errorf("create database directory: %w", err)
+	// Ensure the parent directory of the database file exists so
+	// SQLite can create the file. We deliberately do not MkdirAll
+	// the full path — that would treat the file itself as a
+	// directory and fail on the subsequent open.
+	if dir := filepath.Dir(cfg.DatabasePath); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("create database directory: %w", err)
+		}
 	}
 
 	db, err := sqlite.Open(cfg.DatabasePath)
@@ -70,14 +80,12 @@ func run() error {
 
 	srv := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           newMux(cfg),
+		Handler:           newMux(cfg, db),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
-	}
-
-	// Graceful shutdown on SIGINT / SIGTERM.
+	} // Graceful shutdown on SIGINT / SIGTERM.
 	idle := make(chan struct{})
 	go func() {
 		sig := make(chan os.Signal, 1)
@@ -103,59 +111,67 @@ func run() error {
 }
 
 // newMux returns the v1 HTTP mux. It exposes:
-//   - GET /healthz — liveness probe; returns JSON {"status":"ok"}.
-//   - GET /version — build version, useful for sanity checks.
+//   - GET /healthz — liveness probe.
+//   - GET /version — build version.
 //   - GET /config  — JSON dump of the loaded configuration (no
 //     secrets, just the values operators care about for verification).
-//   - GET /        — minimal landing page.
-func newMux(cfg *config.Config) http.Handler {
-	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+//   - /api/...     — CRUD and assignment-request JSON API.
+//   - /partials/...— htmx-style HTML fragments for the UI.
+//   - /static/...  — embedded CSS and JavaScript.
+//   - /            — case list page (UI).
+//   - /cases/{id}  — case detail page (UI).
+//   - /cases/{cid}/issues/{iid} — issue detail page (UI).
+//
+// Every write endpoint requires an X-Actor header; the handler
+// layer enforces that and translates store errors into the
+// appropriate HTTP status codes.
+func newMux(cfg *config.Config, db *sql.DB) http.Handler {
+	r := chi.NewRouter()
+
+	// Domain handlers register their own middleware and routes
+	// first; chi requires middleware to be added before routes,
+	// so we wire stores here and let handlers.Register set up
+	// the routing tree.
+	caseStore := sqlite.NewCaseStore(db)
+	issueStore := sqlite.NewIssueStore(db)
+	commentStore := sqlite.NewCommentStore(db)
+	actorStore := sqlite.NewActorStore(db)
+	findingStore := sqlite.NewFindingStore(db, actorStore)
+	assignmentStore := sqlite.NewAssignmentRequestStore(db)
+
+	// Build the template renderer. Any parse error is fatal —
+	// the binary refuses to start with a broken template tree.
+	renderer, err := web.NewRenderer()
+	if err != nil {
+		log.Fatalf("renderer: %v", err)
+	}
+	log.Printf("templates: %d page(s) parsed", len(renderer.PageNames()))
+
+	srv := handlers.New(
+		caseStore,
+		issueStore,
+		commentStore,
+		findingStore,
+		assignmentStore,
+		actorStore,
+	)
+	srv.Render = renderer
+	srv.Register(r)
+
+	// Diagnostic routes on the same router.
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"status":"ok"}` + "\n"))
 	})
-	mux.HandleFunc("/version", func(w http.ResponseWriter, _ *http.Request) {
+	r.Get("/version", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = fmt.Fprintf(w, "osint-case-manager %s\n", version)
 	})
-	mux.HandleFunc("/config", func(w http.ResponseWriter, _ *http.Request) {
+	r.Get("/config", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = fmt.Fprintf(w, `{"database_path":%q,"port":%d,"ollama_url":%q}`+"\n",
 			cfg.DatabasePath, cfg.Port, cfg.OllamaURL)
 	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte("OSINT Case Manager running\n"))
-	})
 
-	// Wrap with JSON error handlers for 404 and 405.
-	return jsonErrorHandler(mux)
-}
-
-// jsonErrorHandler wraps a handler to return JSON for 404 and 405 errors.
-func jsonErrorHandler(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		nw := &errorResponseWriter{ResponseWriter: w, statusCode: http.StatusOK}
-		next.ServeHTTP(nw, r)
-		if nw.statusCode == http.StatusNotFound {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"error":"not found","path":` + strconv.Quote(r.URL.Path) + `}` + "\n"))
-		}
-		if nw.statusCode == http.StatusMethodNotAllowed {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusMethodNotAllowed)
-			_, _ = w.Write([]byte(`{"error":"method not allowed","method":` + strconv.Quote(r.Method) + `}` + "\n"))
-		}
-	})
-}
-
-type errorResponseWriter struct {
-	http.ResponseWriter
-	statusCode int
-}
-
-func (w *errorResponseWriter) WriteHeader(code int) {
-	w.statusCode = code
-	w.ResponseWriter.WriteHeader(code)
+	return r
 }

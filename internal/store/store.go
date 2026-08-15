@@ -22,6 +22,31 @@ var ErrNotFound = errors.New("store: not found")
 // rejects a write. Implementations MUST wrap this sentinel.
 var ErrConflict = errors.New("store: conflict")
 
+// ErrPolicyViolation is returned when a write is rejected by a
+// domain rule that the store enforces (e.g. confidence-gating that
+// disallows an agent actor from setting confidence=confirmed).
+// Implementations MUST wrap this sentinel so that handlers can map
+// it to HTTP 403 Forbidden.
+var ErrPolicyViolation = errors.New("store: policy violation")
+
+// ErrIdempotentReplay is returned when a write is rejected because
+// the same logical request has already been applied (idempotency
+// key collision with a non-pending outcome). Handlers map this to
+// HTTP 409 Conflict or HTTP 200 with the prior result, depending
+// on the operation.
+var ErrIdempotentReplay = errors.New("store: idempotent replay")
+
+// IsNotFound reports whether err is or wraps ErrNotFound. It is a
+// thin convenience wrapper around errors.Is that keeps callers
+// from importing "errors" just for the check.
+func IsNotFound(err error) bool { return errors.Is(err, ErrNotFound) }
+
+// IsConflict reports whether err is or wraps ErrConflict.
+func IsConflict(err error) bool { return errors.Is(err, ErrConflict) }
+
+// IsPolicyViolation reports whether err is or wraps ErrPolicyViolation.
+func IsPolicyViolation(err error) bool { return errors.Is(err, ErrPolicyViolation) }
+
 // Lister is a small helper interface satisfied by every store that can
 // return its full collection. Methods return at most `limit` items
 // starting from `offset`; passing zero disables that bound.
