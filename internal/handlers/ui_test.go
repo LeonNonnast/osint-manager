@@ -204,10 +204,10 @@ func TestUIIssueDetailPageRendersCommentTimeline(t *testing.T) {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, "Chat timeline") {
+	if !strings.Contains(body, "Chat-Verlauf") {
 		t.Errorf("body missing chat timeline; got: %.300s", body)
 	}
-	if !strings.Contains(body, "Assignment requests") {
+	if !strings.Contains(body, "Zuweisungsanfragen") {
 		t.Errorf("body missing assignment section; got: %.300s", body)
 	}
 }
@@ -348,10 +348,10 @@ func TestUIAssignmentApprovalVisibleForHuman(t *testing.T) {
 		t.Fatalf("page: status = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	if !strings.Contains(body, ">Approve<") {
+	if !strings.Contains(body, ">Genehmigen<") {
 		t.Errorf("body missing Approve button; got: %.500s", body)
 	}
-	if !strings.Contains(body, ">Deny<") {
+	if !strings.Contains(body, ">Ablehnen<") {
 		t.Errorf("body missing Deny button; got: %.500s", body)
 	}
 }

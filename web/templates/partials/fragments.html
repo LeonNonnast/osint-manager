@@ -27,7 +27,7 @@
   {{end}}
 </ol>
 {{else}}
-<p class="empty">No comments yet — the timeline is empty.</p>
+<p class="empty">Noch keine Kommentare — der Verlauf ist leer.</p>
 {{end}}
 </section>
 {{end}}
@@ -40,9 +40,9 @@
   <thead>
     <tr>
       <th>#</th>
-      <th>Title</th>
+      <th>Titel</th>
       <th>Status</th>
-      <th>Priority</th>
+      <th>Priorität</th>
       <th></th>
     </tr>
   </thead>
@@ -53,13 +53,13 @@
       <td><a href="/cases/{{$.Case.ID}}/issues/{{.ID}}">{{.Title}}</a></td>
       <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
       <td><span class="muted mono">{{.Priority}}</span></td>
-      <td><a class="btn" href="/cases/{{$.Case.ID}}/issues/{{.ID}}">Open</a></td>
+      <td><a class="btn" href="/cases/{{$.Case.ID}}/issues/{{.ID}}">Öffnen</a></td>
     </tr>
     {{end}}
   </tbody>
 </table>
 {{else}}
-<p class="empty">No issues yet.</p>
+<p class="empty">Dieser Fall hat noch keine Issues.</p>
 {{end}}
 </section>
 {{end}}
@@ -71,10 +71,10 @@
 <table class="list">
   <thead>
     <tr>
-      <th>Actor</th>
+      <th>Akteur</th>
       <th>Status</th>
-      <th>Reason</th>
-      <th>Created</th>
+      <th>Grund</th>
+      <th>Erstellt</th>
       <th></th>
     </tr>
   </thead>
@@ -94,17 +94,17 @@
               hx-swap="outerHTML"
               style="display:inline-block; margin:0; padding:0; border:0; background:none; box-shadow:none;">
           <input type="hidden" name="status" value="accepted">
-          <button type="submit" class="primary" style="padding:3px 8px; font-size:12px;">Approve</button>
+          <button type="submit" class="primary" style="padding:3px 8px; font-size:12px;">Genehmigen</button>
         </form>
         <form method="post"
               action="/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
               hx-post="/partials/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
               hx-target="#assignment-list"
               hx-swap="outerHTML"
-              data-confirm="Deny this assignment request?"
+              data-confirm="Diese Zuweisungsanfrage ablehnen?"
               style="display:inline-block; margin:0; padding:0; border:0; background:none; box-shadow:none;">
           <input type="hidden" name="status" value="rejected">
-          <button type="submit" class="danger" style="padding:3px 8px; font-size:12px;">Deny</button>
+          <button type="submit" class="danger" style="padding:3px 8px; font-size:12px;">Ablehnen</button>
         </form>
         {{else if and (eq .Status "pending") $.Actor.IsAgent}}
         {{if eq .ActorID $.Actor.ID}}
@@ -113,13 +113,13 @@
               hx-post="/partials/cases/{{$.Case.ID}}/issues/{{$.Issue.ID}}/assignments/{{.ID}}"
               hx-target="#assignment-list"
               hx-swap="outerHTML"
-              data-confirm="Revoke your assignment request?"
+              data-confirm="Deine Zuweisungsanfrage widerrufen?"
               style="display:inline-block; margin:0; padding:0; border:0; background:none; box-shadow:none;">
           <input type="hidden" name="status" value="revoked">
-          <button type="submit" style="padding:3px 8px; font-size:12px;">Revoke</button>
+          <button type="submit" style="padding:3px 8px; font-size:12px;">Widerrufen</button>
         </form>
         {{else}}
-        <span class="muted mono">awaits approval</span>
+        <span class="muted mono">wartet auf Genehmigung</span>
         {{end}}
         {{else}}
         <span class="muted mono">{{.Status}}</span>
@@ -130,7 +130,7 @@
   </tbody>
 </table>
 {{else}}
-<p class="empty">No assignment requests yet.</p>
+<p class="empty">Noch keine Zuweisungsanfragen.</p>
 {{end}}
 </section>
 {{end}}
@@ -155,7 +155,7 @@
   {{end}}
 </ul>
 {{else}}
-<p class="empty">No findings yet.</p>
+<p class="empty">Noch keine Erkenntnisse.</p>
 {{end}}
 </section>
 {{end}}
@@ -167,9 +167,9 @@
 <table class="list">
   <thead>
     <tr>
-      <th>Title</th>
+      <th>Titel</th>
       <th>Status</th>
-      <th>Updated</th>
+      <th>Aktualisiert</th>
       <th></th>
     </tr>
   </thead>
@@ -182,13 +182,13 @@
       </td>
       <td><span class="status status-{{.Status}}">{{.Status}}</span></td>
       <td class="muted mono">{{.UpdatedAt.Format "2006-01-02 15:04"}}</td>
-      <td><a class="btn" href="/cases/{{.ID}}">Open</a></td>
+      <td><a class="btn" href="/cases/{{.ID}}">Öffnen</a></td>
     </tr>
     {{end}}
   </tbody>
 </table>
 {{else}}
-<p class="empty">No investigations yet.</p>
+<p class="empty">Noch keine Fälle angelegt.</p>
 {{end}}
 </section>
 {{end}}
@@ -202,7 +202,7 @@
   </div>
   <dl class="meta">
     <dt>ID</dt><dd class="mono">{{.Case.ID}}</dd>
-    <dt>Updated</dt><dd class="mono">{{.Case.UpdatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
+    <dt>Aktualisiert</dt><dd class="mono">{{.Case.UpdatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
   </dl>
   {{if .Case.Description}}<p style="white-space: pre-wrap;">{{.Case.Description}}</p>{{end}}
 </article>
@@ -217,8 +217,8 @@
   </div>
   <dl class="meta">
     <dt>ID</dt><dd class="mono">{{.Issue.ID}}</dd>
-    <dt>Priority</dt><dd>{{.Issue.Priority}}</dd>
-    <dt>Updated</dt><dd class="mono">{{.Issue.UpdatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
+    <dt>Priorität</dt><dd>{{.Issue.Priority}}</dd>
+    <dt>Aktualisiert</dt><dd class="mono">{{.Issue.UpdatedAt.Format "2006-01-02 15:04:05 UTC"}}</dd>
   </dl>
 </article>
 {{end}}
@@ -226,9 +226,9 @@
 {{/* fragment: error — replaces the form section on a 422 re-render */}}
 {{define "fragment_error"}}
 <div class="alert error" id="form-error">
-  <strong>Validation failed</strong>
+  <strong>Validierung fehlgeschlagen</strong>
   <ul style="margin: 4px 0 0 18px; padding: 0;">
-    {{range $k, $v := .Errors}}<li><span class="mono">{{$k}}</span>: {{$v}}</li>{{else}}<li>Please correct the highlighted fields and try again.</li>{{end}}
+    {{range $k, $v := .Errors}}<li><span class="mono">{{$k}}</span>: {{$v}}</li>{{else}}<li>Bitte korrigiere die hervorgehobenen Felder und versuche es erneut.</li>{{end}}
   </ul>
 </div>
 {{end}}
