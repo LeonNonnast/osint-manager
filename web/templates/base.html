@@ -1,0 +1,23 @@
+{{ define "base_open" }}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ defaultStr .Title "OSINT Case Manager" }}</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+  <script src="/static/js/htmx.min.js" defer></script>
+</head>
+<body>
+  {{ template "nav" . }}
+  <main id="main" class="container">
+{{ end }}
+
+{{ define "base_close" }}
+  </main>
+  <footer class="site-footer">
+    <small>OSINT Case Manager · v1 · single-binary deploy</small>
+  </footer>
+</body>
+</html>
+{{ end }}

@@ -1,0 +1,37 @@
+{{ define "title_issue_detail" }}#{{ .Issue.Number }} {{ .Issue.Title }} · OSINT Case Manager{{ end }}
+
+{{ define "content_issue_detail" }}
+<section class="page-header">
+  <div>
+    <h1>#{{ .Issue.Number }} {{ .Issue.Title }}</h1>
+    <p class="muted small">
+      <span class="badge badge-{{ .Issue.Status }}">{{ statusLabel .Issue.Status }}</span>
+      <span class="badge badge-priority">{{ .Issue.Priority }}</span>
+      Im Fall <a href="/cases/{{ .Case.ID }}">{{ .Case.Title }}</a>
+    </p>
+  </div>
+  <div>
+    <a class="btn btn-link" href="/issues/{{ .Issue.ID }}/edit">Bearbeiten</a>
+    <form method="post" action="/issues/{{ .Issue.ID }}/archive" class="inline-form"
+          onsubmit="return confirm('Dieses Issue archivieren?')">
+      <button type="submit" class="btn btn-link danger">Archivieren</button>
+    </form>
+  </div>
+</section>
+
+{{ if .Issue.Description }}
+  <article class="description">{{ .Issue.Description }}</article>
+{{ end }}
+
+<section class="panel">
+  <header class="panel-header"><h2>Kommentare</h2></header>
+  <p class="empty-state">Kommentare erscheinen hier, sobald der Chat-Backend produktiv ist. Das Platzhalter-Panel oben (Agent-Chat) streamt bereits über WebSocket.</p>
+</section>
+{{ end }}
+
+{{ define "issue_detail" }}
+{{ template "base_open" . }}
+{{ template "title_issue_detail" . }}
+{{ template "content_issue_detail" . }}
+{{ template "base_close" . }}
+{{ end }}

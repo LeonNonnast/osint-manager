@@ -1,0 +1,56 @@
+{{ define "title_case_form" }}{{ .FormTitle }} · OSINT Case Manager{{ end }}
+
+{{ define "content_case_form" }}
+<section class="page-header">
+  <h1>{{ .FormTitle }}</h1>
+  <a class="btn btn-link" href="/cases">Abbrechen</a>
+</section>
+
+{{ if .Error }}
+  <div class="error-banner" role="alert">{{ .Error }}</div>
+{{ end }}
+
+<form method="post" action="{{ .Action }}" class="stacked-form"
+      hx-post="{{ .Action }}" hx-target="#main" hx-swap="innerHTML" hx-push-url="true">
+  <label for="case-title">Titel des Falls
+    <input id="case-title" name="title" type="text" required
+           value="{{ .Case.Title }}">
+  </label>
+
+  <label for="case-description">Kurzbeschreibung / Kontext
+    <textarea id="case-description" name="description" rows="4">{{ .Case.Description }}</textarea>
+  </label>
+
+  <label for="case-status" title="Status: Wo steht dieser Fall im Lebenszyklus?">Status
+    <select id="case-status" name="status">
+      {{ $current := .Case.Status }}
+      <option value="open" {{ if eq $current "open" }}selected{{ end }} title="Fall ist aktiv und wird bearbeitet.">Offen</option>
+      <option value="active" {{ if eq $current "active" }}selected{{ end }} title="Es laufen aktive Recherche-Schritte zu diesem Fall.">In Bearbeitung</option>
+      <option value="closed" {{ if eq $current "closed" }}selected{{ end }} title="Alle geplanten Arbeitsschritte abgeschlossen.">Erledigt</option>
+      <option value="archived" {{ if eq $current "archived" }}selected{{ end }} title="Fall ist geschlossen und archiviert. Keine weiteren Änderungen vorgesehen.">Archiviert</option>
+    </select>
+  </label>
+
+  <label for="case-priority" title="Dringlichkeit: Wie schnell muss dieser Fall bearbeitet werden?">Priorität
+    <select id="case-priority" name="priority">
+      {{ $p := .Case.Priority }}
+      <option value="low" {{ if eq $p "low" }}selected{{ end }} title="Optional oder kann zurückgestellt werden.">Niedrig</option>
+      <option value="medium" {{ if eq $p "medium" }}selected{{ end }} title="Wichtig, aber nicht blockierend.">Mittel</option>
+      <option value="high" {{ if eq $p "high" }}selected{{ end }} title="Dringend: Blockiert den Fallfortschritt oder hat hohe Relevanz.">Hoch</option>
+      <option value="urgent" {{ if eq $p "urgent" }}selected{{ end }} title="Höchste Dringlichkeit — sofort bearbeiten.">Sehr hoch</option>
+    </select>
+  </label>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Speichern</button>
+    <a class="btn btn-link" href="/cases">Abbrechen</a>
+  </div>
+</form>
+{{ end }}
+
+{{ define "case_form" }}
+{{ template "base_open" . }}
+{{ template "title_case_form" . }}
+{{ template "content_case_form" . }}
+{{ template "base_close" . }}
+{{ end }}

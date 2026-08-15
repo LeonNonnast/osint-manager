@@ -1,0 +1,26 @@
+{{ define "issue_list" }}
+{{ if eq (len .Issues) 0 }}
+  <p class="empty-state">
+    Dieser Fall hat noch keine Issues.<br>
+    Lege ein Issue an, um einen konkreten Arbeitsschritt oder eine Erkenntnis zu dokumentieren.
+  </p>
+{{ else }}
+<table class="data-table">
+  <thead>
+    <tr>
+      <th scope="col" class="num">#</th>
+      <th scope="col">Title</th>
+      <th scope="col">Status</th>
+      <th scope="col">Priority</th>
+      <th scope="col">Updated</th>
+      <th scope="col" class="actions">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{ range .Issues }}
+      {{ template "issue_row" . }}
+    {{ end }}
+  </tbody>
+</table>
+{{ end }}
+{{ end }}

@@ -1,0 +1,59 @@
+{{ define "title_issue_form" }}{{ .FormTitle }} · OSINT Case Manager{{ end }}
+
+{{ define "content_issue_form" }}
+<section class="page-header">
+  <h1>{{ .FormTitle }}</h1>
+  <a class="btn btn-link" href="/cases/{{ .CaseID }}">Zurück zu den Fällen</a>
+</section>
+
+{{ if .Error }}
+  <div class="error-banner" role="alert">{{ .Error }}</div>
+{{ end }}
+
+<form method="post" action="{{ .Action }}" class="stacked-form">
+  <label for="issue-title">Titel des Issues
+    <input id="issue-title" name="title" type="text" required value="{{ .Issue.Title }}">
+  </label>
+
+  <label for="issue-description">Beschreibung / Arbeitsauftrag
+    <textarea id="issue-description" name="description" rows="4">{{ .Issue.Description }}</textarea>
+  </label>
+
+  <div class="form-row">
+    <label for="issue-status" title="Workflow-Status des Issues.">Status
+      <select id="issue-status" name="status">
+        {{ $current := .Issue.Status }}
+        <option value="backlog" {{ if eq $current "backlog" }}selected{{ end }}>Backlog</option>
+        <option value="todo" {{ if eq $current "todo" }}selected{{ end }}>To Do</option>
+        <option value="in_progress" {{ if eq $current "in_progress" }}selected{{ end }} title="Es laufen aktive Recherche-Schritte zu diesem Fall.">In Bearbeitung</option>
+        <option value="in_review" {{ if eq $current "in_review" }}selected{{ end }}>In Review</option>
+        <option value="done" {{ if eq $current "done" }}selected{{ end }}>Erledigt</option>
+        <option value="blocked" {{ if eq $current "blocked" }}selected{{ end }}>Blockiert</option>
+        <option value="cancelled" {{ if eq $current "cancelled" }}selected{{ end }}>Abgebrochen</option>
+      </select>
+    </label>
+
+    <label for="issue-priority" title="Dringlichkeit des Issues.">Priorität
+      <select id="issue-priority" name="priority">
+        {{ $p := .Issue.Priority }}
+        <option value="low" {{ if eq $p "low" }}selected{{ end }} title="Optional oder kann zurückgestellt werden.">Niedrig</option>
+        <option value="medium" {{ if eq $p "medium" }}selected{{ end }} title="Wichtig, aber nicht blockierend.">Mittel</option>
+        <option value="high" {{ if eq $p "high" }}selected{{ end }} title="Dringend: Blockiert den Fallfortschritt oder hat hohe Relevanz.">Hoch</option>
+        <option value="urgent" {{ if eq $p "urgent" }}selected{{ end }} title="Höchste Dringlichkeit — sofort bearbeiten.">Sehr hoch</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">Speichern</button>
+    <a class="btn btn-link" href="/cases/{{ .CaseID }}">Abbrechen</a>
+  </div>
+</form>
+{{ end }}
+
+{{ define "issue_form" }}
+{{ template "base_open" . }}
+{{ template "title_issue_form" . }}
+{{ template "content_issue_form" . }}
+{{ template "base_close" . }}
+{{ end }}

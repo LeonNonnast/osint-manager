@@ -1,0 +1,54 @@
+{{ define "title_case_detail" }}{{ .Case.Title }} · OSINT Case Manager{{ end }}
+
+{{ define "content_case_detail" }}
+<section class="page-header">
+  <div>
+    <h1>{{ .Case.Title }}</h1>
+    <p class="muted small">
+      <span class="badge badge-{{ .Case.Status }}">{{ statusLabel .Case.Status }}</span>
+      <span class="badge badge-priority-{{ .Case.Priority }}" title="Priorität: {{ .Case.Priority }}">{{ .Case.Priority }}</span>
+      Aktualisiert {{ formatTime .Case.UpdatedAt }}
+    </p>
+  </div>
+  <div>
+    <a class="btn btn-link" href="/cases/{{ .Case.ID }}/edit">Bearbeiten</a>
+    <form method="post" action="/cases/{{ .Case.ID }}/archive" class="inline-form"
+          onsubmit="return confirm('Diesen Fall archivieren?')">
+      <button type="submit" class="btn btn-link danger">Archivieren</button>
+    </form>
+  </div>
+</section>
+
+{{ if .Case.Description }}
+  <p class="case-description">{{ .Case.Description }}</p>
+{{ end }}
+
+<section class="panel-grid">
+  <article class="panel">
+    <header class="panel-header">
+      <h2>Issues</h2>
+      <a class="btn btn-primary small" href="/cases/{{ .Case.ID }}/issues/new">Issue anlegen</a>
+    </header>
+    <div id="issues-pane" hx-get="/cases/{{ .Case.ID }}/issues" hx-trigger="load" hx-swap="innerHTML">
+      <p class="muted">Lade Issues…</p>
+    </div>
+  </article>
+
+  <article class="panel">
+    <header class="panel-header">
+      <h2>Agent-Chat</h2>
+      <small class="muted">Read-only</small>
+    </header>
+    <div hx-get="/cases/{{ .Case.ID }}/chat" hx-trigger="load" hx-swap="innerHTML">
+      <p class="muted">Lade Chat…</p>
+    </div>
+  </article>
+</section>
+{{ end }}
+
+{{ define "case_detail" }}
+{{ template "base_open" . }}
+{{ template "title_case_detail" . }}
+{{ template "content_case_detail" . }}
+{{ template "base_close" . }}
+{{ end }}

@@ -1,0 +1,21 @@
+{{ define "case_card" }}
+<tr>
+  <td>
+    <a href="/cases/{{ .ID }}">{{ .Title }}</a>
+    {{ if ne (printf "%s" .Description) "" }}
+      <div class="muted small">{{ truncate .Description 80 }}</div>
+    {{ end }}
+  </td>
+  <td><span class="badge badge-{{ .Status }}" title="{{ statusLabel .Status }}">{{ statusLabel .Status }}</span></td>
+  <td><span class="badge badge-priority-{{ .Priority }}" title="Priorität: {{ .Priority }}">{{ .Priority }}</span></td>
+  <td>{{ formatTime .UpdatedAt }}</td>
+  <td class="actions">
+    <a class="btn btn-link" href="/cases/{{ .ID }}">Öffnen</a>
+    <form method="post" action="/cases/{{ .ID }}/archive" class="inline-form"
+          hx-post="/cases/{{ .ID }}/archive" hx-swap="none"
+          onsubmit="return confirm('Diesen Fall archivieren?')">
+      <button type="submit" class="btn btn-link danger">Archivieren</button>
+    </form>
+  </td>
+</tr>
+{{ end }}

@@ -1,0 +1,21 @@
+{{ define "issue_row" }}
+<tr>
+  <td class="num">#{{ .Number }}</td>
+  <td>
+    <a href="/issues/{{ .ID }}">{{ .Title }}</a>
+    {{ if ne (printf "%s" .Description) "" }}
+      <div class="muted small">{{ truncate .Description 80 }}</div>
+    {{ end }}
+  </td>
+  <td><span class="badge badge-{{ .Status }}" title="{{ statusLabel .Status }}">{{ statusLabel .Status }}</span></td>
+  <td><span class="badge badge-priority" title="Priorität: {{ .Priority }}">{{ .Priority }}</span></td>
+  <td>{{ formatTime .UpdatedAt }}</td>
+  <td class="actions">
+    <a class="btn btn-link" href="/issues/{{ .ID }}">Öffnen</a>
+    <form method="post" action="/issues/{{ .ID }}/archive" class="inline-form"
+          onsubmit="return confirm('Dieses Issue archivieren?')">
+      <button type="submit" class="btn btn-link danger">Archivieren</button>
+    </form>
+  </td>
+</tr>
+{{ end }}

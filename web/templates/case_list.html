@@ -1,0 +1,55 @@
+{{ define "title_case_list" }}Cases · OSINT Case Manager{{ end }}
+
+{{ define "content_case_list" }}
+<section class="page-header">
+  <div>
+    <h1>Cases</h1>
+    <p class="muted small">
+      {{ if .IncludeArchived }}
+        Showing archived cases. <a href="/cases">Hide archived cases.</a>
+      {{ else }}
+        Archived cases are hidden. <a href="/cases{{ .ToggleQueryString }}">Show archived cases.</a>
+      {{ end }}
+    </p>
+  </div>
+  <a class="btn btn-primary" href="/cases/new"
+     hx-get="/cases/new" hx-target="#main" hx-swap="innerHTML"
+     hx-push-url="true">Neuer Fall</a>
+</section>
+
+{{ template "case_list_content" . }}
+
+{{ end }}
+
+{{ define "case_list" }}
+{{ template "base_open" . }}
+{{ template "title_case_list" . }}
+{{ template "content_case_list" . }}
+{{ template "base_close" . }}
+{{ end }}
+
+{{ define "case_list_content" }}
+{{ if eq (len .Cases) 0 }}
+  <p class="empty-state">
+    Noch keine Fälle angelegt.<br>
+    Starte deine erste Recherche mit dem Button <strong>„Neuer Fall“</strong>.
+  </p>
+{{ else }}
+<table class="data-table">
+  <thead>
+    <tr>
+      <th scope="col">Title</th>
+      <th scope="col">Status</th>
+      <th scope="col">Priority</th>
+      <th scope="col">Updated</th>
+      <th scope="col" class="actions">Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {{ range .Cases }}
+      {{ template "case_card" . }}
+    {{ end }}
+  </tbody>
+</table>
+{{ end }}
+{{ end }}

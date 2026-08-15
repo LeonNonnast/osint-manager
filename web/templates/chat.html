@@ -1,0 +1,42 @@
+{{ define "chat" }}
+<section class="chat-panel" data-case-id="{{ .CaseID }}" data-ws-url="{{ .WSURL }}">
+  <div class="chat-log" id="chat-log-{{ .CaseID }}" aria-live="polite" role="log">
+    <p class="muted small">Der Chat ist noch leer. Sobald ein Agent antwortet, erscheinen hier die Nachrichten.</p>
+  </div>
+  <p class="muted small">Read-only in v1 · Streaming über WebSocket · Verbindung automatisch wiederhergestellt bei Trennung.</p>
+</section>
+<script>
+(function() {
+  const log = document.getElementById('chat-log-{{ .CaseID }}');
+  if (!log) return;
+  const wsURL = {{ .WSURL | printf "%q" }};
+  let socket = null;
+  function append(msg) {
+    const line = document.createElement('div');
+    line.className = 'chat-msg chat-msg-' + (msg.kind || 'agent');
+    const head = document.createElement('strong');
+    head.textContent = msg.author || msg.kind || 'agent';
+    const body = document.createElement('span');
+    body.textContent = ' ' + msg.body;
+    line.appendChild(head);
+    line.appendChild(body);
+    if (log.firstChild && log.firstChild.classList && log.firstChild.classList.contains('muted')) {
+      log.innerHTML = '';
+    }
+    log.appendChild(line);
+    log.scrollTop = log.scrollHeight;
+  }
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    socket = new WebSocket(proto + '//' + location.host + wsURL);
+    socket.addEventListener('message', function(ev) {
+      try { append(JSON.parse(ev.data)); } catch (_) {}
+    });
+    socket.addEventListener('close', function() {
+      setTimeout(connect, 2000);
+    });
+  }
+  connect();
+})();
+</script>
+{{ end }}
