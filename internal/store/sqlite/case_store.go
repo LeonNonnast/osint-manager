@@ -26,12 +26,15 @@ func (s *CaseStore) Create(ctx context.Context, c *models.Case) error {
 	if c == nil {
 		return errors.New("sqlite: nil case")
 	}
+	if c.Priority == "" {
+		c.Priority = models.CasePriorityDefault
+	}
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO cases (id, title, description, status, created_at, updated_at, archived_at)
-		VALUES (?, ?, ?, ?, COALESCE(NULLIF(?, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+		INSERT INTO cases (id, title, description, status, priority, created_at, updated_at, archived_at)
+		VALUES (?, ?, ?, ?, ?, COALESCE(NULLIF(?, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
 		                  COALESCE(NULLIF(?, ''), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
 		                  NULL)
-	`, c.ID, c.Title, c.Description, string(c.Status), formatTime(c.CreatedAt), formatTime(c.UpdatedAt))
+	`, c.ID, c.Title, c.Description, string(c.Status), string(c.Priority), formatTime(c.CreatedAt), formatTime(c.UpdatedAt))
 	if err != nil {
 		return fmt.Errorf("sqlite: insert case: %w", err)
 	}
@@ -41,7 +44,7 @@ func (s *CaseStore) Create(ctx context.Context, c *models.Case) error {
 // Get returns the case with the given id.
 func (s *CaseStore) Get(ctx context.Context, id string) (*models.Case, error) {
 	row := s.db.QueryRowContext(ctx, `
-		SELECT id, title, description, status, created_at, updated_at, archived_at
+		SELECT id, title, description, status, priority, created_at, updated_at, archived_at
 		FROM cases WHERE id = ?
 	`, id)
 	c, err := scanCase(row)
@@ -54,7 +57,7 @@ func (s *CaseStore) Get(ctx context.Context, id string) (*models.Case, error) {
 // List returns cases ordered by created_at DESC, paginated.
 func (s *CaseStore) List(ctx context.Context, limit, offset int) ([]models.Case, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, title, description, status, created_at, updated_at, archived_at
+		SELECT id, title, description, status, priority, created_at, updated_at, archived_at
 		FROM cases ORDER BY created_at DESC
 		LIMIT ? OFFSET ?
 	`, clampLimit(limit), clampOffset(offset))
@@ -79,10 +82,13 @@ func (s *CaseStore) Update(ctx context.Context, c *models.Case) error {
 	if c == nil {
 		return errors.New("sqlite: nil case")
 	}
+	if c.Priority == "" {
+		c.Priority = models.CasePriorityDefault
+	}
 	res, err := s.db.ExecContext(ctx, `
-		UPDATE cases SET title = ?, description = ?, status = ?
+		UPDATE cases SET title = ?, description = ?, status = ?, priority = ?
 		WHERE id = ?
-	`, c.Title, c.Description, string(c.Status), c.ID)
+	`, c.Title, c.Description, string(c.Status), string(c.Priority), c.ID)
 	if err != nil {
 		return fmt.Errorf("sqlite: update case: %w", err)
 	}
@@ -123,14 +129,19 @@ func scanCase(row interface {
 	var (
 		c        models.Case
 		status   string
+		priority string
 		created  string
 		updated  string
 		archived sql.NullString
 	)
-	if err := row.Scan(&c.ID, &c.Title, &c.Description, &status, &created, &updated, &archived); err != nil {
+	if err := row.Scan(&c.ID, &c.Title, &c.Description, &status, &priority, &created, &updated, &archived); err != nil {
 		return nil, wrapNotFound(err)
 	}
 	c.Status = models.CaseStatus(status)
+	c.Priority = models.CasePriority(priority)
+	if c.Priority == "" {
+		c.Priority = models.CasePriorityDefault
+	}
 	var err error
 	if c.CreatedAt, err = asTime(created); err != nil {
 		return nil, err

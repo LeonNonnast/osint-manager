@@ -19,16 +19,28 @@ const (
 	CaseStatusArchived CaseStatus = "archived"
 )
 
+// CasePriority models the urgency of a case.
+type CasePriority string
+
+const (
+	CasePriorityLow     CasePriority = "low"
+	CasePriorityMedium  CasePriority = "medium"
+	CasePriorityHigh    CasePriority = "high"
+	CasePriorityUrgent  CasePriority = "urgent"
+	CasePriorityDefault CasePriority = "medium"
+)
+
 // Case is the top-level investigation container. A case groups issues,
 // findings, and actors that belong to the same line of inquiry.
 type Case struct {
-	ID          string     `json:"id" db:"id"`
-	Title       string     `json:"title" db:"title"`
-	Description string     `json:"description" db:"description"`
-	Status      CaseStatus `json:"status" db:"status"`
-	CreatedAt   time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at" db:"updated_at"`
-	ArchivedAt  *time.Time `json:"archived_at,omitempty" db:"archived_at"`
+	ID          string       `json:"id" db:"id"`
+	Title       string       `json:"title" db:"title"`
+	Description string       `json:"description" db:"description"`
+	Status      CaseStatus   `json:"status" db:"status"`
+	Priority    CasePriority `json:"priority" db:"priority"`
+	CreatedAt   time.Time    `json:"created_at" db:"created_at"`
+	UpdatedAt   time.Time    `json:"updated_at" db:"updated_at"`
+	ArchivedAt  *time.Time   `json:"archived_at,omitempty" db:"archived_at"`
 }
 
 // IssueStatus mirrors the workflow values used by the issue tracker.
