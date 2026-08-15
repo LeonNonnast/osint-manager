@@ -493,3 +493,12 @@ func TestUIStaticAsset404sForMissingFile(t *testing.T) {
 		t.Errorf("status = %d, want 404", rec.Code)
 	}
 }
+
+
+func TestWebSocketReturns426WithoutUpgrade(t *testing.T) {
+	fx := newUIFixture(t)
+	rec := fx.do(http.MethodGet, "/ws/cases/case-1/chat", "", nil)
+	if rec.Code != http.StatusUpgradeRequired && rec.Code != http.StatusBadRequest {
+		t.Errorf("status = %d, want 426 or 400 for missing upgrade header", rec.Code)
+	}
+}

@@ -41,6 +41,10 @@ type Server struct {
 	// a pure JSON API by leaving Render unset.
 	Render *web.Renderer
 
+	// hub is the WebSocket hub for case-overview chat. Created
+	// lazily on the first WebSocket connection.
+	hub *hub
+
 	// Now is overridable for tests; defaults to time.Now.
 	Now func() time.Time
 	// NewID is overridable for tests; defaults to a random UUID v4.
@@ -193,6 +197,9 @@ func (s *Server) Register(r chi.Router) {
 			})
 			ui.Get("/cases/{caseID}", s.handleCaseDetailPage)
 			ui.Get("/cases/{caseID}/issues/{issueID}", s.handleIssueDetailPage)
+
+			// WebSocket chat (read-only in v1).
+			ui.Get("/ws/cases/{caseID}/chat", s.wsChat)
 
 			// Form POSTs (graceful degradation: no JS required).
 			ui.Post("/cases", s.handleCreateCaseForm)

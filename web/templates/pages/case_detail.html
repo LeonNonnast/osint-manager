@@ -49,6 +49,50 @@
   {{template "finding_list" .}}
 </section>
 
+<section>
+  <h2>Agent Chat</h2>
+  <div id="chat-log" role="log" aria-live="polite" aria-atomic="false"
+       style="border: 1px solid var(--border); border-radius: 6px; padding: var(--space-3); min-height: 120px; max-height: 320px; overflow-y: auto; background: var(--surface); font-family: monospace; font-size: 0.9rem;">
+    <p class="muted" id="chat-placeholder">Der Chat ist noch leer. Sobald ein Agent antwortet, erscheinen hier die Nachrichten.</p>
+  </div>
+  <p class="muted" style="margin-top: var(--space-2);">
+    <span id="chat-status">Verbindung wird hergestellt…</span>
+  </p>
+  <script>
+  (function() {
+    var caseID = {{.Case.ID | printf "%q"}};
+    var wsURL = (window.location.protocol === 'https:' ? 'wss://' : 'ws://')
+              + window.location.host
+              + '/ws/cases/' + caseID + '/chat';
+    var log = document.getElementById('chat-log');
+    var placeholder = document.getElementById('chat-placeholder');
+    var status = document.getElementById('chat-status');
+    var ws = new WebSocket(wsURL);
+
+    ws.onopen = function() {
+      status.textContent = 'Verbunden';
+      status.className = 'success';
+    };
+    ws.onmessage = function(ev) {
+      if (placeholder) placeholder.remove();
+      var p = document.createElement('p');
+      p.style.margin = '0 0 4px 0';
+      p.textContent = ev.data;
+      log.appendChild(p);
+      log.scrollTop = log.scrollHeight;
+    };
+    ws.onclose = function() {
+      status.textContent = 'Verbindung unterbrochen — Seite neu laden, um wieder zu verbinden.';
+      status.className = 'muted';
+    };
+    ws.onerror = function() {
+      status.textContent = 'Verbindungsfehler — Seite neu laden, um wieder zu verbinden.';
+      status.className = 'error';
+    };
+  })();
+  </script>
+</section>
+
 {{if ne .Case.Status "archived"}}
 <form method="post" action="/cases/{{.Case.ID}}/archive"
       hx-post="/partials/cases/{{.Case.ID}}"
