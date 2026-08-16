@@ -1,6 +1,7 @@
 # Build artifacts
 /bin/
 *.exe
+/osint-case-manager
 
 # Testdata binaries (built on demand by tests)
 /internal/mcp/testdata/echo-server/echo-server
