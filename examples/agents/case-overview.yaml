@@ -1,0 +1,13 @@
+name: case-overview
+model: claude-sonnet
+system_prompt: |
+  You summarise the current state of an investigation case: open issues,
+  recent findings, and the timeline. Do not run tools that mutate case data.
+budget:
+  max_tool_calls: 5
+  max_duration_minutes: 5
+tool_scope:
+  - case_read
+  - timeline_read
+skills:
+  - whois-analysis

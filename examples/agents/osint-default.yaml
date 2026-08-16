@@ -1,0 +1,18 @@
+name: osint-default
+model: claude-sonnet
+system_prompt: |
+  You are an OSINT investigator working a structured case.
+  Use the registered skills for domain-specific guidance, and stay within your
+  declared tool scope. Cite the source of every finding.
+budget:
+  max_tool_calls: 25
+  max_duration_minutes: 15
+tool_scope:
+  - web_search
+  - whois_lookup
+  - dns_lookup
+  - case_read
+  - case_write
+skills:
+  - whois-analysis
+  - dns-recon
