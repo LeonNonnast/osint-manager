@@ -1,5 +1,5 @@
 > Scope: OSINT Case Manager project-specific context and conventions.
-> Stand: 2026-08-13
+> Stand: 2026-08-14
 
 # OSINT Case Manager — Project Skill
 
@@ -9,6 +9,7 @@
 - **Database**: SQLite via `modernc.org/sqlite` (pure Go, no CGO)
 - **Migrations**: `golang-migrate/migrate/v4` with `embed.FS`
 - **Storage**: Interface-driven (`internal/store`), backend-agnostic
+- **Agent Loop**: Custom Go state machine, no LangChain/CrewAI
 - **Deployment**: Single binary, static linking
 
 ## Architecture Rules
@@ -21,12 +22,15 @@
 6. **foreign_keys=ON**: DSN always includes `_pragma=foreign_keys(1)`.
 7. **Timestamps as UTC strings**: Schema uses `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`. Go side parses with `asTime()`.
 8. **Models have both `json` and `db` tags**: `pkg/models` structs carry both.
+9. **Agent loop is single-threaded**: One tool call at a time. Interrupt via `context.WithCancel`.
+10. **Budget is hard, not warning**: `max_tool_calls` and `max_duration_minutes` are enforced by `BudgetController`.
 
 ## Directory Layout
 
 ```
 cmd/osint-case-manager/    # entry point
 internal/config/           # flags + env
+internal/agent/            # loop, budget, state machine, planner, overview
 internal/migrate/          # embed.FS + golang-migrate wrapper
 internal/store/            # interfaces + sentinel errors
 internal/store/sqlite/     # SQLite implementations
@@ -39,8 +43,9 @@ docs/adr/                  # architecture decision records
 ```sh
 CGO_ENABLED=0 go build ./cmd/osint-case-manager
 CGO_ENABLED=0 go test ./...
-CGO_ENABLED=0 go test -race -cover ./...
 ```
+
+Note: `-race` requires CGO and is therefore not used in CI for this project.
 
 ## Configuration Precedence
 
@@ -62,6 +67,14 @@ Every store implements:
 - `Archive(ctx, id) error`
 
 Sentinel errors: `store.ErrNotFound`, `store.ErrConflict`.
+
+## Agent Loop Vertrag
+
+- `Loop.Run(ctx, def, caseID)` drives `IDLE → PLANNING → ACTING → OBSERVING → ... → DONE`.
+- `Planner` is an interface; default is no-op. Production planner comes from NON-35.
+- `ToolRunner.Execute(ctx, req)` is sequential; loop uses a background goroutine + `select` on `ctx.Done()` to make it interruptible.
+- Every state transition and tool call writes a `Comment{kind: system|tool_call}` via `AgentStore`.
+- `OverviewChatMode.Run` is read-only: no tool calls, no budget consumption, exactly one `Comment{kind: agent}`.
 
 ## Migration Naming
 

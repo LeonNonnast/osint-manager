@@ -152,15 +152,26 @@ type Actor struct {
 // AgentDefinition describes a registered software agent — its role,
 // capabilities, and the model that backs it. Used by the orchestrator
 // to route work.
+//
+// Budget and capability fields (MaxToolCalls, MaxDurationMinutes,
+// ToolScope, AllowCloud, Skills) live on the same struct so the
+// store can persist them without changing its method signatures.
+// The Agent Loop Engine reads these values on every Run to enforce
+// the hard limits and route tools correctly.
 type AgentDefinition struct {
-	ID          string     `json:"id" db:"id"`
-	ActorID     string     `json:"actor_id" db:"actor_id"`
-	Name        string     `json:"name" db:"name"`
-	Role        string     `json:"role" db:"role"`
-	Description string     `json:"description" db:"description"`
-	Model       string     `json:"model" db:"model"`
-	Config      string     `json:"config,omitempty" db:"config"`
-	CreatedAt   time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at" db:"updated_at"`
-	ArchivedAt  *time.Time `json:"archived_at,omitempty" db:"archived_at"`
+	ID                 string     `json:"id" db:"id"`
+	ActorID            string     `json:"actor_id" db:"actor_id"`
+	Name               string     `json:"name" db:"name"`
+	Role               string     `json:"role" db:"role"`
+	Description        string     `json:"description" db:"description"`
+	Model              string     `json:"model" db:"model"`
+	Config             string     `json:"config,omitempty" db:"config"`
+	MaxToolCalls       int        `json:"max_tool_calls" db:"max_tool_calls"`
+	MaxDurationMinutes int        `json:"max_duration_minutes" db:"max_duration_minutes"`
+	ToolScope          []string   `json:"tool_scope" db:"tool_scope"`
+	AllowCloud         bool       `json:"allow_cloud" db:"allow_cloud"`
+	Skills             []string   `json:"skills" db:"skills"`
+	CreatedAt          time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at" db:"updated_at"`
+	ArchivedAt         *time.Time `json:"archived_at,omitempty" db:"archived_at"`
 }
